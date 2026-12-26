@@ -8,6 +8,8 @@ import { MapManager } from "./pages/map-manager";
 import { AdminPage } from "./pages/admin/AdminPage";
 import { PlayersPage } from "./pages/players";
 import { StatisticsPage } from "./pages/statistics";
+import { DirectorPage } from "./pages/director/DirectorPage";
+import { SessionPage } from "./pages/director/SessionPage";
 import { basePath } from "./data/basePath";
 
 // Strip trailing slash for Router base prop (Router expects no trailing slash).
@@ -22,8 +24,10 @@ if (root) {
           <Route path="/" component={RecordingSelector} />
           <Route path="/players" component={PlayersPage} />
           <Route path="/statistics" component={StatisticsPage} />
+          <Route path="/director" component={DirectorPage} />
         </Route>
         <Route path="/recording/:id/:name" component={RecordingPlayback} />
+        <Route path="/director/:code" component={SessionPage} />
         <Route path="/map-manager" component={MapManager} />
         <Route path="/admin" component={AdminPage} />
       </Router>

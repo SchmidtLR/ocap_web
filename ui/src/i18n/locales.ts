@@ -1,3 +1,5 @@
+import { directorTranslations } from "./director";
+
 export type Locale = "en" | "ru" | "de" | "cs" | "it" | "fr" | "fi" | "uk";
 
 export const LOCALES: Locale[] = ["cs", "de", "en", "fi", "fr", "it", "ru", "uk"];
@@ -7,6 +9,7 @@ export const LOCALES: Locale[] = ["cs", "de", "en", "fi", "fr", "it", "ru", "uk"
  * Keys are preserved exactly as in the original.
  */
 export const translations: Record<string, Record<Locale, string>> = {
+  ...directorTranslations,
   player_leaderboard: { en: "Player leaderboard", cs: "Žebříček hráčů", de: "Spielerrangliste", ru: "Рейтинг игроков", it: "Classifica giocatori", fr: "Classement des joueurs", fi: "Pelaajatilasto", uk: "Рейтинг гравців" },
   player_tag_filter: { en: "Mission types", cs: "Typy misí", de: "Missionstypen", ru: "Типы миссий", it: "Tipi di missione", fr: "Types de mission", fi: "Tehtävätyypit", uk: "Типи місій" },
   player_sort_ascending: { en: "Sort ascending", cs: "Řadit vzestupně", de: "Aufsteigend sortieren", ru: "По возрастанию", it: "Ordine crescente", fr: "Tri croissant", fi: "Nouseva järjestys", uk: "За зростанням" },

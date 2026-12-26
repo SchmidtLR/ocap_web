@@ -8,6 +8,7 @@ import {
   MapIcon,
   PlayIcon,
   PauseIcon,
+  ReversePlayIcon,
   StepBackIcon,
   StepForwardIcon,
   SkipToKillBackIcon,
@@ -45,6 +46,11 @@ export interface BottomBarProps {
   onClearFocus: () => void;
   onCancelFocus: () => void;
   onSaveFocus: () => void;
+  /**
+   * Set in a Director session. The host can also play backwards, a viewer only
+   * sees the state. Moment links are left out: they lead to a recording.
+   */
+  session?: "host" | "viewer";
 }
 
 const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 60];
@@ -52,6 +58,8 @@ const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 60];
 export function BottomBar(props: BottomBarProps): JSX.Element {
   const engine = useEngine();
   const { t } = useI18n();
+  const readOnly = () => props.session === "viewer";
+  const running = (reverse: boolean) => engine.isPlaying() && engine.reverse() === reverse;
 
   const currentTime = () =>
     formatTime(engine.currentFrame(), props.timeMode(), engine.timeConfig);
@@ -69,6 +77,7 @@ export function BottomBar(props: BottomBarProps): JSX.Element {
           focusDraft={props.focusDraft}
           onDraftChange={props.onDraftChange}
           constrainToFocus={props.constrainToFocus}
+          readOnly={readOnly()}
         />
       </div>
 
@@ -106,6 +115,15 @@ export function BottomBar(props: BottomBarProps): JSX.Element {
         </div>
 
         {/* Center: Transport controls */}
+        <Show when={!readOnly()} fallback={
+          <div class={styles.controlsCenter} data-testid="viewer-state">
+            <Show when={engine.isPlaying()} fallback={<PauseIcon size={18} />}>
+              <Show when={engine.reverse()} fallback={<PlayIcon size={18} />}>
+                <ReversePlayIcon size={18} />
+              </Show>
+            </Show>
+          </div>
+        }>
         <div class={styles.controlsCenter}>
           <button
             class={styles.skipBtn}
@@ -123,15 +141,34 @@ export function BottomBar(props: BottomBarProps): JSX.Element {
             <StepBackIcon size={16} />
           </button>
 
+          {/* One button per direction, the running one pauses. */}
+          <Show when={props.session === "host"}>
+            <button
+              class={styles.playBtn}
+              classList={{
+                [styles.playBtnPlay]: !running(true),
+                [styles.playBtnPause]: running(true),
+              }}
+              title={running(true) ? t("shortcut_play_pause") : t("director_play_reverse")}
+              disabled={!engine.isPlaying() && engine.currentFrame() <= 0}
+              onClick={() => (running(true) ? engine.pause() : engine.play(true))}
+            >
+              <Show when={running(true)} fallback={<ReversePlayIcon size={18} />}>
+                <PauseIcon size={18} />
+              </Show>
+            </button>
+          </Show>
+
           <button
             class={styles.playBtn}
             classList={{
-              [styles.playBtnPlay]: !engine.isPlaying(),
-              [styles.playBtnPause]: engine.isPlaying(),
+              [styles.playBtnPlay]: !running(false),
+              [styles.playBtnPause]: running(false),
             }}
-            onClick={() => engine.togglePlayPause()}
+            title={props.session && (running(false) ? t("shortcut_play_pause") : t("director_play"))}
+            onClick={() => (engine.isPlaying() && engine.reverse() ? engine.play(false) : engine.togglePlayPause())}
           >
-            <Show when={engine.isPlaying()} fallback={<PlayIcon size={18} />}>
+            <Show when={running(false)} fallback={<PlayIcon size={18} />}>
               <PauseIcon size={18} />
             </Show>
           </button>
@@ -152,15 +189,17 @@ export function BottomBar(props: BottomBarProps): JSX.Element {
             <SkipToKillIcon size={16} />
           </button>
         </div>
+        </Show>
 
         {/* Right: Speed strip + Focus button */}
         <div class={styles.controlsRight}>
           <div class={styles.speedStrip}>
-            <For each={SPEEDS}>
+            <For each={readOnly() ? [engine.playbackSpeed()] : SPEEDS}>
               {(s) => (
                 <button
                   class={styles.speedBtn}
                   classList={{ [styles.speedBtnActive]: engine.playbackSpeed() === s }}
+                  disabled={readOnly()}
                   onClick={() => engine.setSpeed(s)}
                 >
                   {s}&times;
@@ -180,7 +219,9 @@ export function BottomBar(props: BottomBarProps): JSX.Element {
             </button>
           </Show>
 
-          <BookmarkMenu timeMode={props.timeMode} />
+          <Show when={!readOnly()}>
+            <BookmarkMenu timeMode={props.timeMode} hideLink={props.session !== undefined} />
+          </Show>
 
           <button
             class={styles.panelToggle}

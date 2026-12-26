@@ -33,6 +33,7 @@ type Setting struct {
 	Customize  Customize  `json:"customize" yaml:"customize"`
 	Conversion Conversion `json:"conversion" yaml:"conversion"`
 	Streaming  Streaming  `json:"streaming" yaml:"streaming"`
+	Director   Director   `json:"director" yaml:"director"`
 	Auth       Auth       `json:"auth" yaml:"auth"`
 	HttpServer HttpServer `json:"httpServer" yaml:"httpServer"`
 	CORS       CORSConfig `json:"cors" yaml:"cors"`
@@ -71,6 +72,9 @@ type Customize struct {
 	HeaderSubtitle   string            `json:"headerSubtitle" yaml:"headerSubtitle"`
 	PageTitle        string            `json:"pageTitle" yaml:"pageTitle"`
 	CSSOverrides     map[string]string `json:"cssOverrides,omitempty" yaml:"cssOverrides"`
+	// DirectorEnabled is director.enabled, sent along so the UI knows without
+	// another request whether to offer sessions. It is not read from customize.
+	DirectorEnabled bool `json:"directorEnabled,omitempty" yaml:"-" mapstructure:"-"`
 }
 
 type Auth struct {
@@ -106,6 +110,17 @@ type Streaming struct {
 	// acknowledgement, the operation is marked failed, and a resumable
 	// producer sends the mission again.
 	DisableV1Fallback bool `json:"disableV1Fallback" yaml:"disableV1Fallback"`
+}
+
+// Director configures sessions in which a host controls the playback of a
+// recording for everyone watching.
+type Director struct {
+	Enabled bool `json:"enabled" yaml:"enabled"`
+	// MaxSessions limits the sessions running at once. 0 means no limit.
+	MaxSessions int `json:"maxSessions" yaml:"maxSessions"`
+	// SessionTimeout ends a session nobody has been connected to for this
+	// long. 0 keeps it until the server stops.
+	SessionTimeout time.Duration `json:"sessionTimeout" yaml:"sessionTimeout"`
 }
 
 // APIConfig configures the agent API and the keys that scripts and
@@ -225,6 +240,9 @@ func NewSetting() (setting Setting, err error) {
 	viper.SetDefault("streaming.maxSessions", 0)
 	viper.SetDefault("streaming.protobufOnly", false)
 	viper.SetDefault("streaming.disableV1Fallback", false)
+	viper.SetDefault("director.enabled", true)
+	viper.SetDefault("director.maxSessions", 50)
+	viper.SetDefault("director.sessionTimeout", "30m")
 	viper.SetDefault("auth.sessionTTL", "24h")
 	viper.SetDefault("auth.adminSteamIds", []string{})
 	viper.SetDefault("auth.steamApiKey", "")
@@ -276,6 +294,10 @@ func NewSetting() (setting Setting, err error) {
 
 	if _, err = setting.SlogLevel(); err != nil {
 		return
+	}
+
+	if setting.Director.MaxSessions < 0 || setting.Director.SessionTimeout < 0 {
+		return setting, fmt.Errorf("director.maxSessions and director.sessionTimeout must not be negative")
 	}
 
 	if _, err = ParseTrustedProxies(setting.TrustedProxies); err != nil {

@@ -214,6 +214,9 @@ func (h *Handler) deleteRecording(ctx context.Context, id int64, filename string
 		return err
 	}
 	removeRecordingArtifacts(ctx, h.repoOperation, h.setting.Data, filename)
+	if h.director != nil {
+		h.director.EndRecording(id)
+	}
 	return nil
 }
 

@@ -708,6 +708,48 @@ describe("PlaybackEngine", () => {
     });
   });
 
+  describe("playing backwards", () => {
+    it("runs to the start, loads chunks for that direction and then plays forwards", () => {
+      const callbacks: FrameRequestCallback[] = [];
+      let now = 0;
+      vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => callbacks.push(cb));
+      vi.stubGlobal("cancelAnimationFrame", () => { callbacks.length = 0; });
+      const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+      const step = (ms: number) => {
+        for (let i = 0; i < ms; i += 100) {
+          now += 100;
+          callbacks.splice(0).forEach((cb) => cb(now));
+        }
+      };
+      const engine = new PlaybackEngine(new MockRenderer());
+      const chunks = makeMockChunkManager();
+      engine.loadRecording(makeManifest(), chunks);
+      engine.setSpeed(1);
+      engine.seekTo(3);
+      vi.mocked(chunks.ensureLoaded).mockClear();
+
+      engine.play(true);
+      expect(engine.reverse()).toBe(true);
+      step(500);
+      expect(engine.currentFrame()).toBe(3);
+      step(600);
+      expect(engine.currentFrame()).toBe(2);
+      expect(chunks.ensureLoaded).toHaveBeenCalledWith(2, true);
+      step(3000);
+      expect([engine.currentFrame(), engine.isPlaying(), engine.reverse()]).toEqual([0, false, false]);
+
+      engine.play(true);
+      expect(engine.isPlaying()).toBe(false);
+      engine.togglePlayPause();
+      step(1200);
+      expect(engine.currentFrame()).toBe(1);
+
+      engine.dispose();
+      clock.mockRestore();
+      vi.unstubAllGlobals();
+    });
+  });
+
   describe("pause()", () => {
     it("sets isPlaying to false", () => {
       const manifest = makeManifest({ endFrame: 99 });

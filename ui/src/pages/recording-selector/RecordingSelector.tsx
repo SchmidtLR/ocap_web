@@ -15,6 +15,7 @@ import { TagBadge, SortHeader } from "./components";
 import { RecordingRow } from "./RecordingRow";
 import { DetailSidebar } from "./DetailSidebar";
 import { EditModal, DeleteConfirm } from "./dialogs";
+import { WatchTogetherButton } from "../director/WatchTogetherButton";
 import { playerPath } from "../../data/players";
 import styles from "./RecordingSelector.module.css";
 
@@ -318,6 +319,9 @@ export function RecordingSelector(): JSX.Element {
     });
   };
 
+  const [sessionError, setSessionError] = createSignal<string | null>(null);
+  createEffect(on(selectedId, () => setSessionError(null)));
+
   // Admin handlers
   const refreshRecordings = async () => {
     await Promise.all([loadFirstPage(), refreshSummary()]);
@@ -576,6 +580,14 @@ export function RecordingSelector(): JSX.Element {
                 onDelete={setDeletingRec}
                 onRetry={handleRetry}
                 worldDisplayName={worldDisplayName(rec().worldName)}
+                actions={
+                  <>
+                    <WatchTogetherButton recordingId={rec().id} class={styles.watchTogetherButton} onError={setSessionError} />
+                    <Show when={sessionError()}>
+                      <p class={styles.watchTogetherError} role="alert">{sessionError()}</p>
+                    </Show>
+                  </>
+                }
               />
             )}
           </Show>

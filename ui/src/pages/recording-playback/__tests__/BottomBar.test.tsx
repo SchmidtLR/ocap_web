@@ -22,6 +22,7 @@ function renderBottomBar(endFrame = 199, opts?: {
   editingFocus?: boolean;
   isAdmin?: boolean;
   showFullTimeline?: boolean;
+  session?: "host" | "viewer";
 }) {
   const { engine, renderer } = createTestEngine();
   engine.loadRecording(makeManifest([], [], endFrame));
@@ -63,12 +64,50 @@ function renderBottomBar(endFrame = 199, opts?: {
         onClearFocus={onClearFocus}
         onCancelFocus={onCancelFocus}
         onSaveFocus={onSaveFocus}
+        session={opts?.session}
       />
     </TestProviders>
   ));
 
   return { engine, renderer, onTogglePanel, onStartFocusEdit, onToggleFullTimeline, ...result };
 }
+
+describe("BottomBar in a Director session", () => {
+  it("gives the host a button per direction and no moment link", () => {
+    const { engine } = renderBottomBar(199, { session: "host" });
+    const reverse = () => screen.queryByTitle("Play backwards") as HTMLButtonElement | null;
+    expect(reverse()!.disabled).toBe(true);
+    engine.seekTo(100);
+    fireEvent.click(reverse()!);
+    expect([engine.isPlaying(), engine.reverse()]).toEqual([true, true]);
+    expect(reverse()).toBeNull();
+    fireEvent.click(screen.getByTitle("Play forwards"));
+    expect([engine.isPlaying(), engine.reverse()]).toEqual([true, false]);
+    fireEvent.click(reverse()!);
+    fireEvent.click(screen.getByTitle("Play / Pause"));
+    expect(engine.isPlaying()).toBe(false);
+
+    fireEvent.click(screen.getByTitle("Bookmarks"));
+    expect(screen.queryByText("Copy link to this moment")).toBeNull();
+  });
+
+  it("shows viewers the state without controls", () => {
+    const { engine } = renderBottomBar(199, { session: "viewer" });
+    const icon = () => screen.getByTestId("viewer-state").innerHTML;
+    const paused = icon();
+    engine.seekTo(100);
+    engine.play();
+    const forwards = icon();
+    engine.play(true);
+    expect(new Set([paused, forwards, icon()]).size).toBe(3);
+    engine.pause();
+
+    expect(screen.queryByTitle("Bookmarks")).toBeNull();
+    expect(screen.getAllByText(/^[\d.]+×$/).map((b) => [b.textContent, (b as HTMLButtonElement).disabled])).toEqual([["10×", true]]);
+    fireEvent.pointerDown(screen.getByTestId("scrubber-track"), { clientX: 10, pointerId: 1 });
+    expect(engine.currentFrame()).toBe(100);
+  });
+});
 
 describe("BottomBar", () => {
   it("play button calls togglePlayPause", () => {

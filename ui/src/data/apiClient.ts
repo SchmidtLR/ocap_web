@@ -112,6 +112,20 @@ export interface CustomizeConfig {
   headerSubtitle?: string;
   pageTitle?: string;
   cssOverrides?: Record<string, string>;
+  /** Whether the server offers Director sessions. */
+  directorEnabled?: boolean;
+}
+
+export interface DirectorSession {
+  code: string;
+  recording: { id: number; missionName: string; worldName: string };
+}
+
+/** What only the host of a session and admins see. */
+export interface DirectorHostSession extends DirectorSession {
+  hostToken: string;
+  viewers: number;
+  created: string;
 }
 
 export interface BuildInfo {
@@ -960,6 +974,40 @@ export class ApiClient {
     const token = getAuthToken();
     if (!token) return "";
     return `${this.baseUrl}/api/v1/maptool/events?token=${encodeURIComponent(token)}`;
+  }
+
+  // ─── Director sessions ───
+
+  /** Without a frame the session starts at the recording's focus range or its beginning. */
+  async createDirectorSession(recordingId: string, frame?: number): Promise<DirectorHostSession> {
+    return this.requestJson(`${this.baseUrl}/api/v1/director/sessions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recordingId, frame }),
+    });
+  }
+
+  /** All running sessions, for admins. */
+  async getDirectorSessions(): Promise<DirectorHostSession[]> {
+    return this.fetchJsonAuth(`${this.baseUrl}/api/v1/director/sessions`);
+  }
+
+  async getDirectorSession(code: string): Promise<DirectorSession> {
+    return this.fetchJson(`${this.baseUrl}/api/v1/director/sessions/${encodeURIComponent(code)}`);
+  }
+
+  /** Admins may end any session, everyone else needs its host token. */
+  async endDirectorSession(code: string, hostToken: string): Promise<void> {
+    await this.request(`${this.baseUrl}/api/v1/director/sessions/${encodeURIComponent(code)}`, {
+      method: "DELETE",
+      headers: { "X-Director-Token": hostToken },
+    });
+  }
+
+  getDirectorSocketUrl(code: string): string {
+    const url = new URL(`${this.baseUrl}/api/v1/director/sessions/${encodeURIComponent(code)}/ws`, window.location.origin);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    return url.href;
   }
 
   // ─── Internal fetch helpers ───

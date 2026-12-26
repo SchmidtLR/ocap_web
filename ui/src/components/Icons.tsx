@@ -16,6 +16,12 @@ export const PlayIcon = (p: IconProps): JSX.Element => (
   </svg>
 );
 
+export const ReversePlayIcon = (p: IconProps): JSX.Element => (
+  <svg viewBox="0 0 24 24" fill="currentColor" width={s(p.size) + 2} height={s(p.size) + 2}>
+    <path d="M16 5v14L5 12z" />
+  </svg>
+);
+
 export const PauseIcon = (p: IconProps): JSX.Element => (
   <svg viewBox="0 0 24 24" fill="currentColor" width={s(p.size) + 2} height={s(p.size) + 2}>
     <rect x="6" y="4" width="4" height="16" />

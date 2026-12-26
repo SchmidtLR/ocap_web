@@ -1301,6 +1301,37 @@
   border-top: var(--border-subtle);
 }
 
+.watchTogetherButton {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  background: var(--bg-interactive);
+  border: var(--border-subtle);
+  border-radius: 10px;
+  font: 600 var(--font-size-md) var(--font-heading);
+  cursor: pointer;
+}
+
+.watchTogetherButton:hover {
+  background: var(--bg-interactive-hover);
+}
+
+.watchTogetherButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.watchTogetherError {
+  margin: 8px 0 0;
+  color: var(--accent-danger);
+  font-size: 12px;
+}
+
 .sidebarStatsLink {
   display: block;
   margin-top: 10px;

@@ -126,7 +126,7 @@ export interface MapStyleInfo {
   previewUrl?: string;
 }
 
-export type RendererEvent = "zoom" | "dragstart" | "click" | "gridcontext";
+export type RendererEvent = "zoom" | "dragstart" | "click" | "gridcontext" | "camera";
 
 export interface RendererControls {
   container?: HTMLElement;

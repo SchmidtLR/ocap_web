@@ -6,7 +6,8 @@ import { METERS_PER_DEGREE } from "../../utils/coordinates";
 import { closestEquivalentAngle, distance2D } from "../../utils/math";
 import { formatMeasurementDistance } from "../../utils/measurement";
 import type { WorldConfig } from "../../data/types";
-import type { MapRenderer } from "../renderer.interface";
+import type { DrawInput, DrawnStroke, MapRenderer, ViewRect } from "../renderer.interface";
+import { DrawingLayer } from "./drawingLayer";
 import type {
   MarkerHandle,
   EntityMarkerOpts,
@@ -198,6 +199,8 @@ export class LeafletRenderer implements MapRenderer {
   // Map style state
   private _styleSwitchFn: ((index: number) => void) | null = null;
 
+  private drawingLayer!: DrawingLayer;
+
   // Legacy-mode state
   private imageSize = 0;
   private multiplier = 1;
@@ -259,6 +262,8 @@ export class LeafletRenderer implements MapRenderer {
     // Scale bar in Arma metres (Leaflet's own scale uses CRS units, not metres).
     createScaleControl((ll) => this.latLngToArma(ll)).addTo(this.map);
 
+    this.drawingLayer = new DrawingLayer(this.map, (c) => this.armaToLatLng(c), (ll) => this.latLngToArma(ll));
+
     // SVG renderer for briefing marker shapes — avoids canvas bitmap scaling
     // during zoom animation (the old frontend does the same: window.svgRenderer = L.svg())
     this.svgRenderer = L.svg();
@@ -294,6 +299,9 @@ export class LeafletRenderer implements MapRenderer {
     });
     this.map.on("moveend", () => {
       this.scheduleMapLibreResync();
+    });
+    this.map.on("move zoomend resize", () => {
+      this.fireEvent("camera");
     });
     this.map.on("dragstart", () => {
       this.fireEvent("dragstart");
@@ -719,8 +727,9 @@ export class LeafletRenderer implements MapRenderer {
       this._setActiveStyleIndexSig(index);
     };
 
-    // Fit to tile bounds
-    this.map.fitBounds(mapBounds);
+    // Fit to tile bounds. Not animated: the end of a running zoom animation
+    // would overwrite the map section a Director session shows.
+    this.map.fitBounds(mapBounds, { animate: false });
   }
 
   dispose(): void {
@@ -737,6 +746,8 @@ export class LeafletRenderer implements MapRenderer {
       this.measurementSvg?.remove();
       this.measurementSvg = undefined;
     }
+
+    this.drawingLayer.dispose();
 
     // Remove all layer groups
     for (const group of Object.values(this.layers)) {
@@ -875,6 +886,35 @@ export class LeafletRenderer implements MapRenderer {
     return this.latLngToArma(this.map.getCenter());
   }
 
+  getViewRect(): ViewRect {
+    const bounds = this.map.getBounds();
+    const [west, south] = this.latLngToArma(bounds.getSouthWest());
+    const [east, north] = this.latLngToArma(bounds.getNorthEast());
+    return { x: (west + east) / 2, y: (south + north) / 2, w: east - west, h: north - south };
+  }
+
+  showViewRect({ x, y, w, h }: ViewRect): void {
+    const bounds = L.latLngBounds(
+      this.armaToLatLng([x - w / 2, y - h / 2]),
+      this.armaToLatLng([x + w / 2, y + h / 2]),
+    );
+    const zoom = this.map.getBoundsZoom(bounds);
+    const center = this.armaToLatLng([x, y]);
+    if (Math.abs(zoom - this.map.getZoom()) < 0.001) {
+      // Bridges the gap to the next update so a followed unit moves evenly.
+      this.map.panTo(center, { animate: true, duration: 0.12, easeLinearity: 1, noMoveStart: true });
+    } else {
+      this.map.setView(center, zoom, { animate: false });
+    }
+  }
+
+  disableInteraction(): void {
+    const { dragging, scrollWheelZoom, doubleClickZoom, touchZoom, boxZoom } = this.map;
+    for (const handler of [dragging, scrollWheelZoom, doubleClickZoom, touchZoom, boxZoom]) handler?.disable();
+    // Screens differ in size, so the host's section rarely fits a whole zoom level.
+    this.map.options.zoomSnap = 0;
+  }
+
   setSelectedGrid(cell: GridCell | null, fit = false): void {
     if (!this.map) return;
     this.selectedGridLayer?.remove();
@@ -896,6 +936,14 @@ export class LeafletRenderer implements MapRenderer {
         animate: false,
       });
     }
+  }
+
+  setStrokes(strokes: readonly DrawnStroke[], opacity: number): void {
+    if (this.map) this.drawingLayer.show(strokes, opacity);
+  }
+
+  setDrawInput(input: DrawInput | null): void {
+    if (this.map) this.drawingLayer.setInput(input);
   }
 
   setMeasurementPath(points: readonly ArmaCoord[], drawing: boolean): void {

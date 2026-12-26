@@ -305,6 +305,11 @@
   transition: all 0.2s;
 }
 
+.playBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .playBtnPlay {
   background: linear-gradient(135deg, var(--accent-primary), var(--accent-primary-dark));
   box-shadow: var(--shadow-accent);

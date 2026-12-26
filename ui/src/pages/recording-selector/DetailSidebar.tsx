@@ -1,4 +1,5 @@
 import { Show, For, createSignal, createEffect, on } from "solid-js";
+import type { JSX } from "solid-js";
 import { A } from "@solidjs/router";
 import type { Recording } from "../../data/types";
 import { useI18n } from "../../hooks/useLocale";
@@ -18,6 +19,8 @@ export function DetailSidebar(props: {
   onDelete?: (rec: Recording) => void;
   onRetry?: (id: string) => void;
   worldDisplayName?: string;
+  /** Shown under the launch button of a recording that is ready. */
+  actions?: JSX.Element;
 }) {
   const { t, locale } = useI18n();
   const mapColor = () => getMapColor(props.rec.worldName);
@@ -228,6 +231,7 @@ export function DetailSidebar(props: {
             <PlayIcon /> {t("open_recording")}
           </Show>
         </button>
+        <Show when={ready()}>{props.actions}</Show>
         <A
           class={styles.sidebarStatsLink}
           href={`/statistics?mission=${encodeURIComponent(props.rec.id)}`}

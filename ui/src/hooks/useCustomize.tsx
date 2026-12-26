@@ -36,6 +36,8 @@ export function CustomizeProvider(props: {
         const fallback: CustomizeConfig = {};
         if (data.disableKillCount) fallback.disableKillCount = true;
         if (data.hideMapFilters) fallback.hideMapFilters = true;
+        // Not a customize option at all, only sent along with them.
+        if (data.directorEnabled) fallback.directorEnabled = true;
         if (Object.keys(fallback).length > 0) setConfig(fallback);
         setReady(true);
         return;

@@ -265,6 +265,22 @@ describe("ChunkManager", () => {
       expect(api.getChunk).toHaveBeenCalledWith("op_mission", 4);
     });
 
+    it("prefetches the previous chunk at 20% when playing backwards", async () => {
+      await cm.ensureLoaded(230, true);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(api.getChunk).toHaveBeenCalledTimes(1);
+
+      await cm.ensureLoaded(215, true);
+      await vi.waitFor(() => expect(api.getChunk).toHaveBeenCalledTimes(2));
+      expect(api.getChunk).toHaveBeenLastCalledWith("op_mission", 1);
+    });
+
+    it("does not prefetch before the first chunk", async () => {
+      await cm.ensureLoaded(5, true);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(api.getChunk).toHaveBeenCalledTimes(1);
+    });
+
     it("does not prefetch if next chunk already loaded", async () => {
       // Pre-load chunk 1
       await cm.loadChunk(1);

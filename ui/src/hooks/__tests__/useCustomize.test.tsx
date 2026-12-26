@@ -321,4 +321,10 @@ describe("useCustomize", () => {
     await vi.waitFor(() => expect(errSpy).toHaveBeenCalled());
     expect(failed.getByTestId("ready").textContent).toBe("false");
   });
+
+  it("passes the Director switch on while customize is off", async () => {
+    mockGetCustomize.mockResolvedValue({ enabled: false, directorEnabled: true });
+    const { getByTestId } = render(() => <CustomizeProvider><TestConsumer onConfig={() => {}} /></CustomizeProvider>);
+    await vi.waitFor(() => expect(getByTestId("config").textContent).toBe('{"directorEnabled":true}'));
+  });
 });

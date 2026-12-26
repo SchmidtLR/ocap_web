@@ -162,6 +162,8 @@ export class PlaybackEngine {
   private _isPlaying: Accessor<boolean>;
   private _setIsPlaying: (v: boolean) => void;
 
+  private _reverse: Accessor<boolean>;
+  protected _setReverse: (v: boolean) => void;
   private _playbackSpeed: Accessor<number>;
   private _setPlaybackSpeed: (v: number) => void;
 
@@ -172,7 +174,7 @@ export class PlaybackEngine {
   private _setActiveEvents: (v: GameEvent[]) => void;
 
   private _followTarget: Accessor<number | null>;
-  private _setFollowTarget: (v: number | null) => void;
+  protected _setFollowTarget: (v: number | null) => void;
 
   private _counterState: Accessor<CounterState | null>;
   private _setCounterState: (v: CounterState | null) => void;
@@ -214,6 +216,8 @@ export class PlaybackEngine {
     const [isPlaying, setIsPlaying] = createSignal(false);
     this._isPlaying = isPlaying;
     this._setIsPlaying = setIsPlaying;
+
+    [this._reverse, this._setReverse] = createSignal(false);
 
     const [playbackSpeed, setPlaybackSpeed] = createSignal(10);
     this._playbackSpeed = playbackSpeed;
@@ -261,6 +265,10 @@ export class PlaybackEngine {
   }
   get isPlaying(): Accessor<boolean> {
     return this._isPlaying;
+  }
+  /** Whether playback runs, or resumes, backwards. */
+  get reverse(): Accessor<boolean> {
+    return this._reverse;
   }
   get playbackSpeed(): Accessor<number> {
     return this._playbackSpeed;
@@ -335,10 +343,17 @@ export class PlaybackEngine {
 
   // ─── Commands ───
 
-  play(): void {
-    if (this._isPlaying()) return;
-    // Don't play past the end
-    if (this._currentFrame() >= this._endFrame()) return;
+  /** `reverse` picks the direction; by default it stays as it was. */
+  play(reverse = this._reverse()): void {
+    if (this._isPlaying() && reverse === this._reverse()) return;
+    // Don't play past either end
+    if (reverse ? this._currentFrame() <= 0 : this._currentFrame() >= this._endFrame()) {
+      // Nothing left to rewind, so the next play goes forward.
+      if (!this._isPlaying()) this._setReverse(false);
+      return;
+    }
+    this.clearTimer();
+    this._setReverse(reverse);
     this._setIsPlaying(true);
     this.startLoop();
   }
@@ -738,6 +753,30 @@ export class PlaybackEngine {
     }
   }
 
+  /**
+   * How many frames the playhead moves after `deltaMs`.
+   * Split out of onFrame so a session can drive it from the shared clock.
+   * Negative while playing backwards.
+   */
+  protected framesToAdvance(deltaMs: number): number {
+    this.accumulatedMs += deltaMs;
+    const idealInterval = this._captureDelayMs() / this._playbackSpeed();
+    const frames = Math.floor(this.accumulatedMs / idealInterval);
+    if (frames > 0) this.accumulatedMs -= frames * idealInterval;
+    return this._reverse() ? -frames : frames;
+  }
+
+  /** Whether the followed unit moves this browser's camera. */
+  protected cameraFollows(): boolean {
+    return true;
+  }
+
+  private stopAtLimit(): void {
+    this._setIsPlaying(false);
+    this._setReverse(false);
+    this.clearTimer();
+  }
+
   private onFrame(): void {
     if (!this._isPlaying()) return;
 
@@ -750,33 +789,31 @@ export class PlaybackEngine {
       delta = 0;
     }
 
-    this.accumulatedMs += delta;
-    const idealInterval = this._captureDelayMs() / this._playbackSpeed();
-    const framesToAdvance = Math.floor(this.accumulatedMs / idealInterval);
+    const framesToAdvance = this.framesToAdvance(delta);
+    const reverse = this._reverse();
 
-    if (framesToAdvance <= 0) {
+    if (reverse ? framesToAdvance >= 0 : framesToAdvance <= 0) {
       this.animFrameId = requestAnimationFrame(() => this.onFrame());
       return;
     }
 
-    this.accumulatedMs -= framesToAdvance * idealInterval;
-
     const frame = this._currentFrame();
-    const end = this._endFrame();
+    const end = reverse ? 0 : this._endFrame();
 
-    if (frame >= end) {
-      this._setIsPlaying(false);
-      this.clearTimer();
+    if (reverse ? frame <= end : frame >= end) {
+      this.stopAtLimit();
       return;
     }
 
-    const nextFrame = Math.min(frame + framesToAdvance, end);
+    const nextFrame = reverse
+      ? Math.max(frame + framesToAdvance, end)
+      : Math.min(frame + framesToAdvance, end);
 
     // Ensure current chunk is loaded (async — the onChunkLoaded callback
     // will recompute snapshots if this triggers a new load).
     if (this.chunkManager) {
       const chunks = this.chunkManager;
-      void chunks.ensureLoaded(nextFrame).catch((error) => {
+      void (reverse ? chunks.ensureLoaded(nextFrame, true) : chunks.ensureLoaded(nextFrame)).catch((error) => {
         if (this.chunkManager === chunks) console.error(`Failed to load playback frame ${nextFrame}`, error);
       });
     }
@@ -791,7 +828,7 @@ export class PlaybackEngine {
 
     // Handle camera follow
     const target = this._followTarget();
-    if (target !== null) {
+    if (target !== null && this.cameraFollows()) {
       const snapshots = this._entitySnapshots();
       const snap = snapshots.get(target);
       if (snap) {
@@ -801,10 +838,9 @@ export class PlaybackEngine {
       }
     }
 
-    // Auto-pause at endFrame
-    if (nextFrame >= end) {
-      this._setIsPlaying(false);
-      this.clearTimer();
+    // Auto-pause at endFrame, or at the start when playing backwards
+    if (nextFrame === end) {
+      this.stopAtLimit();
       return;
     }
 

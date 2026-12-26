@@ -16,6 +16,29 @@ import type {
   RendererControls,
 } from "./renderer.types";
 
+/** Centre and size of a map section, in Arma metres. */
+export interface ViewRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A hand-drawn stroke, x and y alternating in Arma metres. */
+export interface DrawnStroke {
+  id: string;
+  color: string;
+  points: readonly number[];
+}
+
+/** What the mouse does while drawing is switched on. */
+export interface DrawInput {
+  start(point: ArmaCoord): void;
+  extend(point: ArmaCoord): void;
+  end(): void;
+  undo(): void;
+}
+
 export interface MapRenderer {
   // Lifecycle
   init(container: HTMLElement, world: WorldConfig): void;
@@ -26,10 +49,21 @@ export interface MapRenderer {
   setView(armaPos: ArmaCoord, zoom?: number, animate?: boolean): void;
   fitBounds(sw: ArmaCoord, ne: ArmaCoord): void;
   getCenter(): ArmaCoord;
+  /** The visible part of the map, in Arma metres. */
+  getViewRect(): ViewRect;
+  /** Zoom and pan so that all of `rect` is visible. */
+  showViewRect(rect: ViewRect): void;
+  /** Turn off dragging and zooming for passive viewers. */
+  disableInteraction(): void;
   setSelectedGrid(cell: GridCell | null, fit?: boolean): void;
 
   // Map measurement overlay, independent of recording layers.
   setMeasurementPath(points: readonly ArmaCoord[], drawing: boolean): void;
+
+  /** Hand-drawn strokes above the map, `opacity` from 0 to 1. */
+  setStrokes(strokes: readonly DrawnStroke[], opacity: number): void;
+  /** Ctrl + left draws and right click undoes, until called with null. */
+  setDrawInput(input: DrawInput | null): void;
 
   // Entity markers
   createEntityMarker(id: number, opts: EntityMarkerOpts): MarkerHandle;

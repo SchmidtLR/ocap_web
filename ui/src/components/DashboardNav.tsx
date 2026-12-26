@@ -1,5 +1,7 @@
+import { Show } from "solid-js";
 import type { JSX } from "solid-js";
 import { A, useLocation } from "@solidjs/router";
+import { useCustomize } from "../hooks/useCustomize";
 import { useI18n } from "../hooks/useLocale";
 import { basePath } from "../data/basePath";
 import styles from "./DashboardNav.module.css";
@@ -7,6 +9,7 @@ import styles from "./DashboardNav.module.css";
 /** Primary navigation shared by the mission roster, player roster and statistics pages. */
 export function DashboardNav(): JSX.Element {
   const { t } = useI18n();
+  const customize = useCustomize();
   const location = useLocation();
   const current = () => {
     const path = location.pathname.replace(/\/$/, "") || "/";
@@ -21,6 +24,9 @@ export function DashboardNav(): JSX.Element {
       <A href="/" end aria-current={current() === "/" ? "page" : undefined}>{t("dashboard_missions")}</A>
       <A href="/players" aria-current={current().startsWith("/players") ? "page" : undefined}>{t("dashboard_players")}</A>
       <A href="/statistics" aria-current={current() === "/statistics" ? "page" : undefined}>{t("dashboard_statistics")}</A>
+      <Show when={customize().directorEnabled}>
+        <A href="/director" aria-current={current() === "/director" ? "page" : undefined}>{t("director")}</A>
+      </Show>
     </nav>
   );
 }

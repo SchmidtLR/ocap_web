@@ -12,6 +12,8 @@ import { activePanelTab, activeSide } from "../shortcuts";
 import styles from "./BookmarkMenu.module.css";
 
 export interface BookmarkMenuProps {
+  /** Leaves out the link to the current moment. */
+  hideLink?: boolean;
   timeMode: () => TimeMode;
 }
 
@@ -92,10 +94,10 @@ export function BookmarkMenu(props: BookmarkMenuProps): JSX.Element {
             </button>
           </div>
 
-          <button class={styles.linkRow} onClick={copyLink}>
+          <Show when={!props.hideLink}><button class={styles.linkRow} onClick={copyLink}>
             <LinkIcon size={14} />
             <span>{copied() ? t("link_copied") : t("copy_moment_link")}</span>
-          </button>
+          </button></Show>
 
           <Show
             when={bookmarks().length > 0}

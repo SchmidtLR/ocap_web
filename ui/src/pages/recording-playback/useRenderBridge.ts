@@ -57,7 +57,7 @@ import type { ArmaCoord } from "../../utils/coordinates";
 import { formatTime, type TimeMode } from "../../playback/time";
 import type { Side } from "../../data/types";
 import type { MapRenderer } from "../../renderers/renderer.interface";
-import { leftPanelVisible, activeSide } from "./shortcuts";
+import { leftPanelVisible, activeSide, sharedSide } from "./shortcuts";
 import {
   DEATH_HEATMAP_CELL_M,
   TRAIL_SAMPLES,
@@ -982,7 +982,7 @@ export function useRenderBridge(
 
   // Side filter → briefing markers
   createEffect(() => {
-    markerManager.setSideFilter(activeSide());
+    markerManager.setSideFilter(sharedSide() ?? activeSide());
   });
 
   // Frame → briefing markers. The construction label setting shares this effect

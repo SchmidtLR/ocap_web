@@ -29,6 +29,8 @@ import { FollowIndicator } from "./components/FollowIndicator";
 import { Hint, showHint, hintMessage, hintVisible } from "./components/Hint";
 import { BlacklistIndicator } from "./components/BlacklistIndicator";
 import type { FocusRange } from "./components/FocusToolbar";
+import { WatchTogetherButton } from "../director/WatchTogetherButton";
+import topBarStyles from "./components/TopBar.module.css";
 import {
   registerShortcuts,
   unregisterShortcuts,
@@ -351,6 +353,13 @@ export function RecordingPlayback(): JSX.Element {
           shareState={currentDeepLinkState}
           onInfoClick={() => setAboutOpen(true)}
           onBack={() => navigate("/")}
+          actions={
+            <Show when={recordingId()}>
+              {(id) => (
+                <WatchTogetherButton recordingId={id()} frame={() => engine.currentFrame()} class={topBarStyles.actionBtn} iconOnly onError={showHint} />
+              )}
+            </Show>
+          }
         />
         <SidePanel
           visible={leftPanelVisible}

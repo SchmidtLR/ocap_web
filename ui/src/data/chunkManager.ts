@@ -104,13 +104,14 @@ export class ChunkManager {
 
   /**
    * Ensure the chunk containing the given frame is loaded.
-   * Also triggers prefetch of the next chunk at 80% progress.
+   * Also triggers prefetch of the chunk playback reaches next: at 80% progress,
+   * or at 20% when it runs backwards.
    */
-  async ensureLoaded(frame: number): Promise<void> {
+  async ensureLoaded(frame: number, reverse = false): Promise<void> {
     this.requireManifest();
     const chunkIndex = this.getChunkIndex(frame);
     await this.loadChunk(chunkIndex);
-    this.checkPrefetch(frame, chunkIndex);
+    this.checkPrefetch(frame, chunkIndex, reverse);
   }
 
   /**
@@ -213,17 +214,18 @@ export class ChunkManager {
     this.chunkAccessOrder.push(chunkIndex);
   }
 
-  private checkPrefetch(frame: number, currentChunkIndex: number): void {
+  private checkPrefetch(frame: number, currentChunkIndex: number, reverse: boolean): void {
     const manifest = this.manifest!;
     const chunkSize = manifest.chunkSize || 300;
     const chunkStartFrame = currentChunkIndex * chunkSize;
     const positionInChunk = frame - chunkStartFrame;
-    const progress = positionInChunk / chunkSize;
+    const progress = reverse ? 1 - positionInChunk / chunkSize : positionInChunk / chunkSize;
 
-    const nextChunkIndex = currentChunkIndex + 1;
+    const nextChunkIndex = currentChunkIndex + (reverse ? -1 : 1);
 
     if (
       progress >= this.prefetchThreshold &&
+      nextChunkIndex >= 0 &&
       nextChunkIndex < manifest.chunkCount &&
       !this.loadedChunks.has(nextChunkIndex) &&
       !this.loadingChunks.has(nextChunkIndex) &&

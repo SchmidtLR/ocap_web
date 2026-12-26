@@ -26,6 +26,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/OCAP2/web/internal/director"
 	"github.com/OCAP2/web/internal/ingestion"
 	"github.com/OCAP2/web/internal/maptool"
 	"github.com/OCAP2/web/internal/munitions"
@@ -107,6 +108,9 @@ type Handler struct {
 
 	streamsOnce sync.Once
 	streams     *streamRegistry // resumable streaming sessions
+
+	director      *director.Manager // running Director sessions, nil while director.enabled is off
+	directorTimes directorTimes
 
 	backgroundCtx   context.Context                  // ends with the server; jobs run in it
 	recordingWorker RecordingWorker                  // optional, nil disables analysis and admin recording jobs
@@ -345,6 +349,10 @@ func newHandler(
 	fuego.Delete(admin, "/api/v1/admin/api-keys/{id}", hdlr.RevokeAPIKey, fuego.OptionTags("Admin"), fuego.OptionSecurity(bearerAuth))
 	fuego.Get(admin, "/api/v1/admin/audit", hdlr.ListAuditLog, fuego.OptionTags("Admin"), fuego.OptionSecurity(bearerAuth))
 
+	if hdlr.setting.Director.Enabled {
+		hdlr.registerDirector(g, viewer, admin)
+	}
+
 	// MapTool (require admin JWT; SSE endpoint handles its own auth via query param)
 	if hdlr.maptoolMgr != nil {
 		mt := fuego.Group(admin, "/api/v1/maptool")
@@ -509,7 +517,9 @@ func (h *Handler) GetWorlds(c ContextNoBody) ([]WorldInfo, error) {
 }
 
 func (h *Handler) GetCustomize(c ContextNoBody) (Customize, error) {
-	return h.setting.Customize, nil
+	customize := h.setting.Customize
+	customize.DirectorEnabled = h.setting.Director.Enabled
+	return customize, nil
 }
 
 func (h *Handler) GetVersion(c ContextNoBody) (VersionResponse, error) {

@@ -63,6 +63,8 @@ body {
   z-index: 0;
 }
 
+.map-container.ocap-drawing,
+.map-container.ocap-drawing .leaflet-interactive,
 .map-container.ocap-measuring {
   cursor: crosshair;
 }

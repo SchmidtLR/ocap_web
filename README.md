@@ -256,6 +256,16 @@ Live mission data can be streamed to the server via WebSocket.
 | `streaming.protobufOnly` | `OCAP_STREAMING_PROTOBUFONLY` | Store streamed recordings only as protobuf, without the v1 `.json.gz` copy and the debug `manifest.json`. Their v1 JSON download is generated on request | `false` |
 | `streaming.disableV1Fallback` | `OCAP_STREAMING_DISABLEV1FALLBACK` | When a streamed recording cannot be written as protobuf, fail the save instead of keeping the mission as v1 JSON. The producer gets no acknowledgement, the recording is marked failed, and a resumable extension sends the mission again | `false` |
 
+### Director
+
+Watch a recording together: a host controls the playback and the map, everyone who opens the invitation link sees the same. Start a session with **Watch together** on a recording. See [Director](docs/director.md) for what the host can do, access and limits.
+
+| Setting | Env Var | Description | Default |
+|---------|---------|-------------|---------|
+| `director.enabled` | `OCAP_DIRECTOR_ENABLED` | Offer Director sessions | `true` |
+| `director.maxSessions` | `OCAP_DIRECTOR_MAXSESSIONS` | Sessions running at once. `0` = no limit | `50` |
+| `director.sessionTimeout` | `OCAP_DIRECTOR_SESSIONTIMEOUT` | Ends a session nobody has been connected to for this long. `0` = never | `30m` |
+
 ### Munitions Catalog
 
 Optional directory of community Arma 3 munitions dumps (auto-deduplicated at startup) that enriches recorded explosion blast radii and ballistic fireline velocities. See [Munitions Catalog](docs/munitions-catalog.md) for dumper usage, CLI subcommands, and Docker mounts.

@@ -1,7 +1,7 @@
 import { createSignal, type Accessor, type Setter } from "solid-js";
 import type { ArmaCoord } from "../utils/coordinates";
 import type { WorldConfig } from "../data/types";
-import type { MapRenderer } from "./renderer.interface";
+import type { DrawInput, DrawnStroke, MapRenderer, ViewRect } from "./renderer.interface";
 import type {
   MarkerHandle,
   EntityMarkerOpts,
@@ -105,6 +105,18 @@ export class MockRenderer implements MapRenderer {
     return [0, 0];
   }
 
+  getViewRect(): ViewRect {
+    return { x: 0, y: 0, w: 0, h: 0 };
+  }
+
+  showViewRect(_rect: ViewRect): void {}
+
+  disableInteraction(): void {}
+
+  setStrokes(_strokes: readonly DrawnStroke[], _opacity: number): void {}
+
+  setDrawInput(_input: DrawInput | null): void {}
+
   setMeasurementPath(_points: readonly ArmaCoord[], _drawing: boolean): void {
     // no-op
   }
@@ -200,6 +212,11 @@ export class MockRenderer implements MapRenderer {
 
   getControls(): RendererControls {
     return {};
+  }
+
+  /** Test helper: reports an event to its listeners. */
+  emitForTest(event: RendererEvent): void {
+    this.listeners.get(event)?.forEach((listener) => listener());
   }
 
   /** Test helper: returns number of listeners for a given event. */

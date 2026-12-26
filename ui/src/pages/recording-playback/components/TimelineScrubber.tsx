@@ -51,6 +51,8 @@ export interface TimelineScrubberProps {
   onDraftChange: (draft: FocusRange) => void;
   /** When true, scrubber zooms into the focus range (0–100% = inFrame–outFrame). */
   constrainToFocus: Accessor<boolean>;
+  /** Viewers of a Director session can read the timeline but not seek. */
+  readOnly?: boolean;
 }
 
 export function TimelineScrubber(props: TimelineScrubberProps): JSX.Element {
@@ -209,6 +211,7 @@ export function TimelineScrubber(props: TimelineScrubberProps): JSX.Element {
   };
 
   const onPointerDown: JSX.EventHandler<HTMLDivElement, PointerEvent> = (e) => {
+    if (props.readOnly) return;
     if (!dragging()) {
       wasPlaying = engine.isPlaying();
       if (wasPlaying) engine.pause();
@@ -265,6 +268,7 @@ export function TimelineScrubber(props: TimelineScrubberProps): JSX.Element {
         ref={(el) => { trackRef = el; }}
         data-testid="scrubber-track"
         class={styles.scrubberTrack}
+        style={{ cursor: props.readOnly ? "default" : undefined }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

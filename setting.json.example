@@ -48,6 +48,11 @@
 		"protobufOnly": false,
 		"disableV1Fallback": false
 	},
+	"director": {
+		"enabled": true,
+		"maxSessions": 50,
+		"sessionTimeout": "30m"
+	},
 	"auth": {
 		"mode": "public",
 		"sessionTTL": "24h",

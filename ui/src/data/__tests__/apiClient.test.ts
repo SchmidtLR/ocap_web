@@ -1862,6 +1862,28 @@ describe("additional API responses", () => {
     expect(await new ApiClient().getMapToolHealth()).toEqual(health);
   });
 
+  it("calls the Director routes", async () => {
+    mockFetchJson({ code: "ABC" });
+    setAuthToken("synthetic-login");
+    const client = new ApiClient("/aar");
+    const call = () => vi.mocked(fetch).mock.lastCall as [string, RequestInit & { headers: Record<string, string> }];
+    const path = "/aar/api/v1/director/sessions";
+
+    expect(await client.createDirectorSession("7", 12)).toEqual({ code: "ABC" });
+    expect(call()).toMatchObject([path, { method: "POST", body: '{"recordingId":"7","frame":12}' }]);
+    await client.getDirectorSessions();
+    expect(call()[0]).toBe(path);
+    await client.getDirectorSession("A/C");
+    expect(call()[0]).toBe(`${path}/A%2FC`);
+    await client.endDirectorSession("ABC", "host");
+    expect(call()).toMatchObject([`${path}/ABC`, { method: "DELETE" }]);
+    expect(new Headers(call()[1].headers).get("X-Director-Token")).toBe("host");
+    expect(new Headers(call()[1].headers).get("Authorization")).toBe("Bearer synthetic-login");
+
+    expect(client.getDirectorSocketUrl("ABC")).toBe(`ws://${window.location.host}${path}/ABC/ws`);
+    expect(new ApiClient("https://aar.example").getDirectorSocketUrl("ABC")).toBe("wss://aar.example/api/v1/director/sessions/ABC/ws");
+  });
+
   it("passes through password-login transport failures", async () => {
     const failure = new TypeError("offline");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(failure));

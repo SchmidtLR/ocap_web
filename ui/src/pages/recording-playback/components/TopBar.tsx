@@ -1,14 +1,13 @@
-import { createSignal, onCleanup, Show, For } from "solid-js";
+import { createSignal, onCleanup, Show } from "solid-js";
 import type { JSX, Accessor } from "solid-js";
-import { ActivityIcon, ArrowLeftIcon, DownloadIcon, InfoIcon, ShareIcon, SkullIcon, UsersIcon } from "../../../components/Icons";
+import { ArrowLeftIcon, DownloadIcon, InfoIcon, ShareIcon } from "../../../components/Icons";
 import { AuthBadge } from "../../../components/AuthBadge";
-import { useFactionPopulation } from "../../../hooks/useEngine";
 import { useCustomize } from "../../../hooks/useCustomize";
 import { useI18n } from "../../../hooks/useLocale";
-import { SIDE_COLORS_UI, SIDE_LABELS, SIDES } from "../../../config/sideColors";
 import type { WorldConfig } from "../../../data/types";
 import { basePath } from "../../../data/basePath";
 import { buildDeepLinkSearch, type DeepLinkState } from "../deepLink";
+import { ForceIndicators } from "./ForceIndicators";
 import { ViewSettings } from "./ViewSettings";
 import type { TimeMode } from "../../../playback/time";
 import styles from "./TopBar.module.css";
@@ -25,6 +24,8 @@ export interface TopBarProps {
   shareState: Accessor<DeepLinkState>;
   onInfoClick?: () => void;
   onBack?: () => void;
+  /** Further buttons before the download. */
+  actions?: JSX.Element;
 }
 
 /**
@@ -36,7 +37,6 @@ export interface TopBarProps {
  *   Right  - layer toggle, download, share, info buttons
  */
 export function TopBar(props: TopBarProps): JSX.Element {
-  const { counts: population } = useFactionPopulation();
   const customize = useCustomize();
   const { t } = useI18n();
 
@@ -113,37 +113,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
       </div>
 
       {/* ── Center: force indicators ── */}
-      <div class={styles.center}>
-        <For each={SIDES}>
-          {(side) => (
-            <Show when={population().get(side)}>
-              {(counts) => (
-                <div class={styles.forceIndicator} title={SIDE_LABELS[side]} role="group" aria-label={SIDE_LABELS[side]}>
-                  <span class={styles.forceFaction}>
-                    <span class={styles.forceDot} style={{ background: SIDE_COLORS_UI[side] }} />
-                    {SIDE_LABELS[side]}
-                  </span>
-                  <span class={styles.forceCounts}>
-                    <span class={`${styles.forceMetric} ${styles.forceAlive}`} title={`${t("alive")}: ${counts().alive}`}>
-                      <span aria-hidden="true"><ActivityIcon size={12} /></span>{counts().alive}
-                    </span>
-                    <span class={`${styles.forceMetric} ${styles.forceDead}`}>
-                      <span class={styles.forceMetric} title={`${t("bodies_present")}: ${counts().dead}`}>
-                        <span aria-hidden="true"><SkullIcon size={12} /></span>{counts().dead}
-                      </span>
-                      <span aria-hidden="true">/</span>
-                      <span title={`${t("deaths_label")}: ${counts().deaths}`}>{counts().deaths}</span>
-                    </span>
-                    <span class={styles.forceMetric} title={`${t("units_spawned")}: ${counts().spawned}`}>
-                      <span aria-hidden="true"><UsersIcon size={12} /></span>{counts().spawned}
-                    </span>
-                  </span>
-                </div>
-              )}
-            </Show>
-          )}
-        </For>
-      </div>
+      <ForceIndicators />
 
       {/* ── Right: actions ── */}
       <div class={styles.right}>
@@ -153,6 +123,8 @@ export function TopBar(props: TopBarProps): JSX.Element {
           onTimeMode={props.onTimeMode}
           worldConfig={props.worldConfig}
         />
+
+        {props.actions}
 
         {/* Download */}
         <Show when={props.recordingId()}>

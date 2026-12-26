@@ -5,7 +5,8 @@ import type { Side } from "../../../data/types";
 import { SIDE_COLORS_UI } from "../../../config/sideColors";
 import styles from "./FollowIndicator.module.css";
 
-export function FollowIndicator(): JSX.Element {
+/** readOnly: viewers of a Director session see who is followed but cannot stop it. */
+export function FollowIndicator(props: { readOnly?: boolean }): JSX.Element {
   const engine = useEngine();
 
   const followData = () => {
@@ -31,13 +32,15 @@ export function FollowIndicator(): JSX.Element {
             )}
           </Show>
           <span class={styles.name}>{data().name}</span>
-          <button
-            class={styles.close}
-            onClick={() => engine.unfollowEntity()}
-            aria-label="Stop following"
-          >
-            &times;
-          </button>
+          <Show when={!props.readOnly}>
+            <button
+              class={styles.close}
+              onClick={() => engine.unfollowEntity()}
+              aria-label="Stop following"
+            >
+              &times;
+            </button>
+          </Show>
         </div>
       )}
     </Show>

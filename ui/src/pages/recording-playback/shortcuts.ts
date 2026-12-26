@@ -13,6 +13,13 @@ export const [activePanelTab, setActivePanelTab] = createSignal("units");
 /** Currently selected side in the units tab — drives briefing marker filtering. */
 export const [activeSide, setActiveSide] = createSignal<Side>("WEST");
 
+/**
+ * The side whose briefing markers the host of a Director session shows. While
+ * set, it wins over activeSide, so viewers can browse the unit list of another
+ * side without changing the shared map.
+ */
+export const [sharedSide, setSharedSide] = createSignal<Side | null>(null);
+
 // ─── Focus editing state (synced from RecordingPlayback, read by shortcut handler) ───
 
 export const [editingFocusForShortcuts, setEditingFocusForShortcuts] = createSignal(false);
