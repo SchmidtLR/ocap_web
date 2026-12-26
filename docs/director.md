@@ -2,15 +2,69 @@
 
 A host starts a session with a recording and shares its link. Everyone who opens the link sees what the host sees: playback position, speed and direction, map section, zoom and style, layers, view settings, the followed unit and the host's drawings. Viewers cannot control anything, but they can browse the side panel for themselves.
 
+![Playback as the host sees it, with map, units and timeline](images/director/host.webp)
+
 ## Using it
 
-1. Select a mission and choose **Watch together**, or use the people button in the player to start at the current moment.
-2. Send the link from **Invite**, or its last part, the code. Viewers can enter the code on the **Director** page.
-3. End the session under **Invite**. The Director page lists the sessions this browser started, and for admins all running ones.
+### Start a session
 
-The host can close or reload the page and return from the Director page. After five seconds without a host, playback pauses. **Director tools** turns on drawing: Ctrl + left mouse button draws, a right click removes the last stroke. Drawings last as long as the session.
+Select a mission and choose **Watch together**. The people button in the player does the same and starts at the current moment.
 
-Sessions exist only in memory. A restart of the server ends them, and so does deleting the recording. The [settings](../README.md#director) turn the feature off and limit it.
+![Mission list with the Watch together button under the selected mission](images/director/missions.webp)
+
+### Invite others
+
+**Invite** in the top right corner shows the link. Everyone who opens it can watch. The same menu ends the session for everyone.
+
+![Open Invite menu with the link and the End session button](images/director/invite.webp)
+
+Viewers enter a name and choose **Watch**.
+
+![The page an invitation link opens, asking for a name](images/director/join.webp)
+
+The last part of the link is the session's code. Viewers can also enter it on the **Director** page. That page lists the sessions this browser started, and for admins all running ones, to open or end them.
+
+![Director page with the code field and one running session](images/director/director-page.webp)
+
+### Control playback together
+
+The host sets play, pause, speed, position, map section, zoom, map style, layers and the followed unit. Viewers see the same without playback controls. Anyone who joins later or briefly loses the connection ends up at the current position.
+
+![The same scene as a viewer sees it, with the drawing but without playback controls](images/director/viewer.webp)
+
+A second button next to play runs the recording backwards at the same speeds. Units, kills and chat always show the state at that moment. Playback stops at the beginning. The space bar resumes in the direction it last ran.
+
+The people button in the top bar lists who is watching. The host can remove viewers there.
+
+The host can close or reload the page and return from the Director page. After five seconds without a host, playback pauses.
+
+### Draw on the map
+
+Open **Director tools** and switch on **Enable drawing**. All viewers see the strokes at once, including those who join later.
+
+![Open Director tools menu, with a red arrow and a yellow circle on the map](images/director/director-tools.webp)
+
+| Control | Effect |
+| --- | --- |
+| Ctrl + left mouse button | Draw |
+| Right click | Remove the last stroke |
+| Left mouse button without Ctrl | Move the map, as usual |
+
+The menu also has the colours, a slider that fades all strokes by up to 80% for everyone, and a button that deletes all strokes. While the switch is off, the strokes stay visible but cannot be changed.
+
+Strokes stick to their place on the map and get thicker while zooming in, up to a limit. A drawing holds 500 strokes with 40,000 points in total. It lasts as long as the session and is not saved.
+
+### Browse the side panel
+
+Units, events, chat, order of battle, radio and statistics are in the side panel. Viewers can open it too, and what they look at there does not affect anyone else.
+
+![Side panel with the list of kills](images/director/side-panel.webp)
+
+The mission and the names in the screenshots are made up. The map tiles come from [jetelain/Arma3Map](https://github.com/jetelain/Arma3Map), © Bohemia Interactive.
+
+### Limits
+
+Sessions exist only in memory. A restart of the server ends them, and so does deleting the recording. A session nobody is connected to ends after 30 minutes by default. The [settings](../README.md#director) change that, limit the number of sessions or turn the feature off. Control cannot be handed over to someone else.
 
 ## Access
 
