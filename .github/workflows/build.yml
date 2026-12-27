@@ -6,6 +6,7 @@ on:
       - main
     tags:
       - "v*.*.*"
+  workflow_dispatch:
 
 # Every main build moves the same :main and :main-full tags, so two builds
 # racing let an older commit overwrite a newer one. A new push cancels the
