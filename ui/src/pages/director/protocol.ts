@@ -48,6 +48,7 @@ export interface Stroke {
 
 export interface Message {
   t: string;
+  /** With a playback in Watch2Gether mode: who sent the command. */
   id?: string;
   name?: string;
   token?: string;

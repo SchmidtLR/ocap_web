@@ -258,7 +258,7 @@ Live mission data can be streamed to the server via WebSocket.
 
 ### Director
 
-Watch a recording together: a host controls the playback and the map, everyone who opens the invitation link sees the same. Start a session with **Watch together in Director Mode** on a recording. See [Director](docs/director.md) for what the host can do, access and limits.
+Watch a recording together: start a session on a recording and share its link. With **Watch together in Director Mode** the host controls playback and map and everyone sees the same. With **Watch together in Watch2Gether Mode** everyone controls the playback and moves their own map. See [Director](docs/director.md) for both modes, access and limits.
 
 | Setting | Env Var | Description | Default |
 |---------|---------|-------------|---------|

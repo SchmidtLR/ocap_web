@@ -1869,8 +1869,8 @@ describe("additional API responses", () => {
     const call = () => vi.mocked(fetch).mock.lastCall as [string, RequestInit & { headers: Record<string, string> }];
     const path = "/aar/api/v1/director/sessions";
 
-    expect(await client.createDirectorSession("7", 12)).toEqual({ code: "ABC" });
-    expect(call()).toMatchObject([path, { method: "POST", body: '{"recordingId":"7","frame":12}' }]);
+    expect(await client.createDirectorSession("7", "together", 12)).toEqual({ code: "ABC" });
+    expect(call()).toMatchObject([path, { method: "POST", body: '{"recordingId":"7","mode":"together","frame":12}' }]);
     await client.getDirectorSessions();
     expect(call()[0]).toBe(path);
     await client.getDirectorSession("A/C");

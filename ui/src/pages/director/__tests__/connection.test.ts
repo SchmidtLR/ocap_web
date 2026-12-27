@@ -8,8 +8,8 @@ const getDirectorSession = vi.fn();
 const api = { getDirectorSession, getDirectorSocketUrl: (code: string) => `ws://test/${code}` } as unknown as ApiClient;
 let open: Connection[] = [];
 
-const connect = (token: string | null = null) => {
-  const connection = new Connection(api, "ABC", "Anna", token);
+const connect = (token: string | null = null, together = false) => {
+  const connection = new Connection(api, "ABC", "Anna", token, together);
   open.push(connection);
   const socket = FakeSocket.last();
   socket.accept();
@@ -66,6 +66,36 @@ describe("Connection", () => {
     expect([connection.people().length, connection.hostOnline(), connection.drawing.strokes().length]).toEqual([1, true, 1]);
     socket.receive({ t: "people" });
     expect([connection.people(), connection.hostOnline()]).toEqual([[], false]);
+  });
+
+  it("ends up with the last state when several people press at once", () => {
+    const { connection, socket } = connect(null, true);
+    const at = (frame: number) => ({ playing: false, frame, speed: 10, at: 0 });
+    const frame = () => connection.playback()!.frame;
+    socket.receive(welcome);
+    connection.sendPlayback(at(10));
+    connection.sendPlayback(at(20));
+    socket.receive({ t: "playback", id: "me", playback: at(10) }); // would move the timeline back
+    socket.receive({ t: "playback", id: "other", playback: at(99) }); // before one's own second command
+    expect(frame()).toBe(0);
+    socket.receive({ t: "playback", id: "me", playback: at(20) });
+    expect(frame()).toBe(20);
+    socket.receive({ t: "playback", id: "other", playback: at(50) });
+    expect(frame()).toBe(50);
+
+    connection.sendPlayback(at(60));
+    socket.receive(welcome); // the answer was lost with the connection
+    socket.receive({ t: "playback", id: "other", playback: at(70) });
+    expect(frame()).toBe(70);
+  });
+
+  it("waits for no confirmation in Director mode", () => {
+    const { connection, socket } = connect("host");
+    connection.sendPlayback(welcome.playback!); // not connected yet
+    socket.receive(welcome);
+    connection.sendPlayback(welcome.playback!);
+    socket.receive({ t: "playback", playback: { ...welcome.playback!, frame: 5 } });
+    expect(connection.playback()!.frame).toBe(5);
   });
 
   it.each(["ended", "kicked", "full", "unauthorized"] as const)("stays away after %s", async (reason) => {

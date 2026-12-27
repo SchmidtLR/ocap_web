@@ -50,6 +50,7 @@ func (h *Handler) registerDirector(g, viewer, admin *fuego.Server) {
 // directorSession is a session as anyone with its code sees it.
 type directorSession struct {
 	Code      string             `json:"code"`
+	Mode      director.Mode      `json:"mode"`
 	Recording director.Recording `json:"recording"`
 }
 
@@ -62,7 +63,7 @@ type directorHostSession struct {
 }
 
 func forDirectorHost(s *director.Session) directorHostSession {
-	return directorHostSession{directorSession{s.Code, s.Recording}, s.HostToken, s.Viewers(), s.Created}
+	return directorHostSession{directorSession{s.Code, s.Mode, s.Recording}, s.HostToken, s.Viewers(), s.Created}
 }
 
 func directorReply(w http.ResponseWriter, status int, v any) {
@@ -108,10 +109,12 @@ func (h *Handler) createDirectorSession(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var body struct {
-		RecordingID string   `json:"recordingId"`
-		Frame       *float64 `json:"frame"`
+		RecordingID string        `json:"recordingId"`
+		Frame       *float64      `json:"frame"`
+		Mode        director.Mode `json:"mode"`
 	}
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, maxDirectorMessage)).Decode(&body) != nil {
+	body.Mode = director.ModeDirector // unless the request names one
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, maxDirectorMessage)).Decode(&body) != nil || !body.Mode.Valid() {
 		directorFail(w, http.StatusBadRequest, "bad_request")
 		return
 	}
@@ -138,7 +141,7 @@ func (h *Handler) createDirectorSession(w http.ResponseWriter, r *http.Request) 
 	if h.authorizedPrincipal(r).role == roleAdmin {
 		addr = ""
 	}
-	s, err := h.director.Create(director.Recording{ID: op.ID, MissionName: op.MissionName, WorldName: op.WorldName}, frame, addr)
+	s, err := h.director.Create(director.Recording{ID: op.ID, MissionName: op.MissionName, WorldName: op.WorldName}, body.Mode, frame, addr)
 	if err != nil {
 		code := "too_many_sessions"
 		switch {
@@ -150,7 +153,7 @@ func (h *Handler) createDirectorSession(w http.ResponseWriter, r *http.Request) 
 		directorFail(w, http.StatusTooManyRequests, code)
 		return
 	}
-	slog.Info("director: session started", "code", s.Code, "operation_id", op.ID)
+	slog.Info("director: session started", "code", s.Code, "mode", s.Mode, "operation_id", op.ID)
 	directorReply(w, http.StatusCreated, forDirectorHost(s))
 }
 
@@ -168,7 +171,7 @@ func (h *Handler) getDirectorSession(w http.ResponseWriter, r *http.Request) {
 		directorFail(w, http.StatusNotFound, "session_not_found")
 		return
 	}
-	directorReply(w, http.StatusOK, directorSession{s.Code, s.Recording})
+	directorReply(w, http.StatusOK, directorSession{s.Code, s.Mode, s.Recording})
 }
 
 // endDirectorSession is for the session's host and for admins.

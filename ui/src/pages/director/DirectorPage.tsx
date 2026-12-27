@@ -104,8 +104,8 @@ export function DirectorPage(): JSX.Element {
                   <div class={styles.itemText}>
                     <strong>{session.recording.missionName}</strong>
                     <span>
-                      {session.code} · {session.recording.worldName}
-                      {session.viewers === undefined ? "" : ` · ${t("director_viewers")}: ${session.viewers}`}
+                      {session.code} · {t(session.mode === "together" ? "director_mode_together" : "director")} · {session.recording.worldName}
+                      {session.viewers === undefined ? "" : ` · ${t(session.mode === "together" ? "director_participants" : "director_viewers")}: ${session.viewers}`}
                     </span>
                   </div>
                   <ConfirmButton class={ui.btnGhost} label={t("director_end")} confirm={t("director_end_confirm")}

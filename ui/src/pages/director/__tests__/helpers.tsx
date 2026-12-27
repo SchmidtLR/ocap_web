@@ -5,12 +5,12 @@ import { vi } from "vitest";
 import { AuthProvider } from "../../../hooks/useAuth";
 import { CustomizeProvider } from "../../../hooks/useCustomize";
 import { I18nProvider } from "../../../hooks/useLocale";
-import { setAuthToken } from "../../../data/apiClient";
+import { setAuthToken, type DirectorMode } from "../../../data/apiClient";
 
 /** A status with a JSON body, or a function that answers itself. */
 export type Answer = [number, unknown?] | ((init: RequestInit) => [number, unknown?]);
 
-export const session = { code: "ABCDEFGH", recording: { id: 7, missionName: "Op Alpha", worldName: "altis" } };
+export const session = { code: "ABCDEFGH", mode: "director" as DirectorMode, recording: { id: 7, missionName: "Op Alpha", worldName: "altis" } };
 
 /** Answers "METHOD /path"; everything else fails like an unreachable server. */
 export function stubServer(routes: Record<string, Answer>) {

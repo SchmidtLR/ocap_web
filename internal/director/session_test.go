@@ -44,7 +44,7 @@ func types(msgs []Message) string {
 
 func create(t *testing.T, m *Manager, addr string) *Session {
 	t.Helper()
-	s, err := m.Create(testRecording, 0, addr)
+	s, err := m.Create(testRecording, ModeDirector, 0, addr)
 	require.NoError(t, err)
 	return s
 }
@@ -178,7 +178,7 @@ func TestKickAndEnd(t *testing.T) {
 func TestManagerListAndEndRecording(t *testing.T) {
 	m := NewManager(time.Hour, 0)
 	first := create(t, m, "")
-	other, err := m.Create(Recording{ID: 8}, 33, "")
+	other, err := m.Create(Recording{ID: 8}, ModeDirector, 33, "")
 	require.NoError(t, err)
 	other.Created = first.Created.Add(time.Second)
 	assert.Equal(t, 33.0, other.playback.Frame)
@@ -198,10 +198,10 @@ func TestPausesWhenHostStaysAway(t *testing.T) {
 	_, s, host, viewer := setup(t)
 	s.Handle(host, Message{T: "playback", Playback: &Playback{Playing: true, Speed: 10, At: nowMs() - 1000}})
 	s.Leave(host)
-	require.NotNil(t, s.hostTimer)
+	require.NotNil(t, s.awayTimer)
 	host = join(t, s, "Lead", s.HostToken)
-	assert.Nil(t, s.hostTimer)
-	s.pauseWithoutHost() // fires while the host returns
+	assert.Nil(t, s.awayTimer)
+	s.pauseUnattended() // fires while the host returns
 	assert.True(t, s.playback.Playing)
 
 	hostGrace = time.Millisecond
@@ -252,7 +252,7 @@ func TestSessionLimits(t *testing.T) {
 	t.Run("in total", func(t *testing.T) {
 		m := NewManager(0, 1)
 		s := create(t, m, "")
-		_, err := m.Create(testRecording, 0, "")
+		_, err := m.Create(testRecording, ModeDirector, 0, "")
 		assert.ErrorIs(t, err, ErrTooMany)
 		m.End(s)
 		create(t, m, "")
@@ -262,7 +262,7 @@ func TestSessionLimits(t *testing.T) {
 		for range maxSessionsPerAddr {
 			create(t, m, publicAddr)
 		}
-		_, err := m.Create(testRecording, 0, publicAddr)
+		_, err := m.Create(testRecording, ModeDirector, 0, publicAddr)
 		assert.ErrorIs(t, err, ErrTooManyFromAddr)
 		create(t, m, "203.0.113.2")
 		create(t, m, "")
@@ -273,7 +273,7 @@ func TestSessionLimits(t *testing.T) {
 		for range maxStartsPerAddr {
 			m.End(create(t, m, publicAddr))
 		}
-		_, err := m.Create(testRecording, 0, publicAddr)
+		_, err := m.Create(testRecording, ModeDirector, 0, publicAddr)
 		assert.ErrorIs(t, err, ErrTooManyStarts)
 		assert.NotContains(t, m.starts, "203.0.113.9")
 		m.starts[publicAddr][0] = time.Now().Add(-2 * startWindow)
@@ -355,4 +355,91 @@ func TestDrawingLimits(t *testing.T) {
 	assert.Len(t, s.strokes, maxStrokes)
 	s.Handle(host, Message{T: "stroke", Stroke: &Stroke{"0", "#ff0000", make([]float64, maxCoords)}})
 	assert.Equal(t, 2*maxStrokes, s.coords)
+}
+
+func TestModeValid(t *testing.T) {
+	assert.True(t, ModeDirector.Valid())
+	assert.True(t, ModeTogether.Valid())
+	assert.False(t, Mode("").Valid())
+}
+
+func setupTogether(t *testing.T) (*Session, *Client, *Client) {
+	t.Helper()
+	s, err := NewManager(0, 0).Create(testRecording, ModeTogether, 0, "")
+	require.NoError(t, err)
+	creator := join(t, s, "Lead", s.HostToken)
+	guest := join(t, s, "Anna", "")
+	drain(t, creator)
+	drain(t, guest)
+	return s, creator, guest
+}
+
+func TestTogetherEveryoneControlsPlayback(t *testing.T) {
+	s, creator, guest := setupTogether(t)
+	assert.Equal(t, 2, s.Viewers())
+	s.Handle(guest, Message{T: "timeline", Timeline: &Timeline{EndFrame: 1000, CaptureDelayMs: 1000}})
+	s.Handle(guest, Message{T: "timeline", Timeline: &Timeline{EndFrame: 1, CaptureDelayMs: 1}})
+	assert.Equal(t, 1000.0, s.timeline.EndFrame, "a guest cannot replace the timeline")
+	s.Handle(creator, Message{T: "timeline", Timeline: &Timeline{EndFrame: 900, CaptureDelayMs: 1000}})
+	assert.Equal(t, 900.0, s.timeline.EndFrame)
+
+	s.Handle(guest, Message{T: "playback", Playback: &Playback{Playing: true, Frame: 100, Speed: 20, Reverse: true, At: nowMs()}})
+	s.Handle(creator, Message{T: "playback", Playback: &Playback{Frame: 50, Speed: 5, At: nowMs()}})
+	for _, c := range []*Client{creator, guest} {
+		got := drain(t, c)
+		require.Equal(t, "playback playback", types(got), "senders get their own commands too")
+		assert.Equal(t, []string{guest.ID, creator.ID}, []string{got[0].ID, got[1].ID})
+		assert.True(t, got[0].Playback.Reverse)
+		assert.Equal(t, 50.0, got[1].Playback.Frame)
+	}
+	assert.False(t, s.playback.Playing)
+}
+
+func TestTogetherHasNoSharedMap(t *testing.T) {
+	s, creator, guest := setupTogether(t)
+	for _, c := range []*Client{creator, guest} {
+		for _, msg := range []Message{
+			{T: "camera", Camera: &Camera{1, 1, 1, 1}},
+			{T: "view", View: json.RawMessage(`{}`)},
+			{T: "stroke", Stroke: &Stroke{"a", "#ff0000", []float64{1, 2}}},
+			{T: "undo", ID: "a"}, {T: "clear"}, {T: "fade", Fade: 0.5},
+		} {
+			s.Handle(c, msg)
+			assert.Equal(t, "denied", types(drain(t, c)), msg.T)
+		}
+	}
+	assert.Nil(t, s.camera)
+	assert.Nil(t, s.view)
+	assert.Empty(t, s.strokes)
+
+	assert.False(t, s.Handle(guest, Message{T: "end"}))
+	s.Handle(guest, Message{T: "kick", ID: creator.ID})
+	assert.Equal(t, "denied denied", types(drain(t, guest)))
+	s.Handle(creator, Message{T: "kick", ID: guest.ID})
+	assert.True(t, guest.closed)
+	assert.True(t, s.Handle(creator, Message{T: "end"}))
+}
+
+func TestTogetherPausesOnlyWhenEmpty(t *testing.T) {
+	old := hostGrace
+	t.Cleanup(func() { hostGrace = old })
+	hostGrace = time.Hour
+	s, creator, guest := setupTogether(t)
+	s.Handle(guest, Message{T: "playback", Playback: &Playback{Playing: true, Speed: 10, At: nowMs()}})
+	s.Leave(creator)
+	assert.Nil(t, s.awayTimer, "the others go on without the creator")
+	s.Leave(guest)
+	require.NotNil(t, s.awayTimer)
+	guest = join(t, s, "Anna", "")
+	assert.Nil(t, s.awayTimer)
+	s.pauseUnattended() // fires while somebody returns
+	assert.True(t, s.playback.Playing)
+
+	hostGrace = time.Millisecond
+	s.Leave(guest)
+	assert.Eventually(t, func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return !s.playback.Playing
+	}, 5*time.Second, time.Millisecond)
 }

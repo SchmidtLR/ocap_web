@@ -38,12 +38,16 @@ export class Connection {
   private attempts = 0;
   private lastMessage = 0;
   private closed = false;
+  private id = "";
+  /** Own playback commands in Watch2Gether mode the server has not confirmed yet. */
+  private unconfirmed = 0;
 
   constructor(
     private readonly api: ApiClient,
     private readonly code: string,
     private readonly name: string,
     private readonly token: string | null,
+    private readonly together = false,
   ) {
     // Browsers keep pages left behind in memory, connection included. A host
     // who is long gone would still count as present.
@@ -62,6 +66,11 @@ export class Connection {
     if (this.socket?.readyState !== WebSocket.OPEN || this.status() !== "online") return false;
     this.socket.send(JSON.stringify(message));
     return true;
+  }
+
+  /** Reports one's own playback command. */
+  sendPlayback(playback: Playback): void {
+    if (this.send({ t: "playback", playback }) && this.together) this.unconfirmed++;
   }
 
   close(): void {
@@ -133,6 +142,8 @@ export class Connection {
     switch (message.t) {
       case "welcome":
         this.attempts = 0;
+        this.id = message.id!;
+        this.unconfirmed = 0;
         this.clock.init(message.now!);
         batch(() => {
           this.statusSignal[1]("online");
@@ -147,6 +158,9 @@ export class Connection {
         this.clock.sample(message.c!, message.now!);
         break;
       case "playback":
+        if (this.together && message.id === this.id) this.unconfirmed--;
+        // One's own command reaches the server after this one and then counts.
+        if (this.unconfirmed > 0) break;
         this.playbackSignal[1](message.playback!);
         break;
       case "camera":

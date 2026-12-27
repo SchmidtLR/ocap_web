@@ -35,21 +35,25 @@ const nothing = () => {};
 const never = () => false;
 const none = () => null;
 
-/** The playback of a session, for the host and for viewers. */
+/** The playback of a session, for everyone in either mode. */
 export function SessionPlayback(props: {
   code: string;
+  mode: DirectorSession["mode"];
   recording: DirectorSession["recording"];
   name: string;
   token: string | null;
 }): JSX.Element {
   const { t } = useI18n();
-  const { code, recording, name, token } = untrack(() => ({ ...props }));
+  const { code, mode, recording, name, token } = untrack(() => ({ ...props }));
   const isHost = token !== null;
+  const together = mode === "together";
+  /** Uses playback and map directly instead of following the host. */
+  const inControl = isHost || together;
 
   const api = new ApiClient();
-  const connection = new Connection(api, code, name, token);
+  const connection = new Connection(api, code, name, token, together);
   const renderer = new CanvasLeafletRenderer();
-  const engine = new SyncedEngine(renderer, isHost, () => connection.clock.now());
+  const engine = new SyncedEngine(renderer, inControl, () => connection.clock.now());
   const markers = new MarkerManager(renderer);
   const [world, setWorld] = createSignal<WorldConfig>();
   const [ready, setReady] = createSignal(false);
@@ -58,7 +62,7 @@ export function SessionPlayback(props: {
   let disposed = false;
 
   const panelWasVisible = untrack(leftPanelVisible);
-  setLeftPanelVisible(isHost);
+  setLeftPanelVisible(inControl);
   useRenderBridge(engine, renderer, markers, timeMode);
 
   onMount(() => {
@@ -67,7 +71,7 @@ export function SessionPlayback(props: {
       const hidden = await api.getMarkerBlacklist(result.recordingId).catch(() => []);
       if (disposed) return;
       markers.setBlacklist(new Set(hidden));
-      if (isHost) loadBookmarks(result.recordingFilename);
+      if (inControl) loadBookmarks(result.recordingFilename);
       else renderer.disableInteraction();
       registerShortcuts(engine);
       setReady(true);
@@ -77,13 +81,13 @@ export function SessionPlayback(props: {
     });
   });
 
-  engine.onCommand = (playback) => connection.send({ t: "playback", playback });
+  engine.onCommand = (playback) => connection.sendPlayback(playback);
 
   const online = () => ready() && connection.status() === "online";
 
   // After every reconnect too: the server may have been restarted in between.
   createEffect(() => {
-    if (isHost && online()) {
+    if (inControl && online()) {
       connection.send({ t: "timeline", timeline: { endFrame: engine.endFrame(), captureDelayMs: engine.captureDelayMs() } });
     }
   });
@@ -98,7 +102,8 @@ export function SessionPlayback(props: {
     if (online()) setViewStarted(true);
   });
   createEffect(() => {
-    if (!viewStarted()) return;
+    // In Watch2Gether mode everyone has a map and view settings of their own.
+    if (!viewStarted() || together) return;
     const shared = { engine, renderer, connection, timeMode, setTimeMode };
     untrack(() => (isHost ? publishView : followView)(shared));
   });
@@ -107,7 +112,7 @@ export function SessionPlayback(props: {
     if (ready()) renderer.setStrokes(connection.drawing.strokes(), 1 - connection.drawing.fade());
   });
   createEffect(() => {
-    renderer.setDrawInput(isHost && online() && connection.drawing.active() ? connection.drawing : null);
+    renderer.setDrawInput(isHost && !together && online() && connection.drawing.active() ? connection.drawing : null);
   });
 
   createEffect(() => {
@@ -127,7 +132,7 @@ export function SessionPlayback(props: {
 
   const banner = () => {
     if (connection.status() === "connecting" && ready()) return t("director_reconnecting");
-    if (!isHost && !connection.hostOnline()) return t("director_host_away");
+    if (!inControl && !connection.hostOnline()) return t("director_host_away");
     return null;
   };
 
@@ -135,7 +140,7 @@ export function SessionPlayback(props: {
     <Switch>
       <Match when={failed()}><Notice text={t("load_failed")} retry /></Match>
       <Match when={connection.status() === "ended"}><Notice text={t("director_ended")} /></Match>
-      <Match when={connection.status() === "kicked"}><Notice text={t("director_kicked")} /></Match>
+      <Match when={connection.status() === "kicked"}><Notice text={t(together ? "director_kicked_together" : "director_kicked")} /></Match>
       <Match when={connection.status() === "full"}><Notice text={t("director_full")} retry /></Match>
       <Match when={connection.status() === "unauthorized"}><Notice text={t("director_unauthorized")} retry /></Match>
       <Match when={true}>
@@ -147,6 +152,7 @@ export function SessionPlayback(props: {
               missionName={recording.missionName}
               subtitle={`${recording.worldName} · ${formatElapsedTime(engine.endFrame(), engine.captureDelayMs())}`}
               isHost={isHost}
+              together={together}
               connection={connection}
               viewSettings={<ViewSettings timeMode={timeMode} onTimeMode={setTimeMode} worldConfig={world} />}
             />
@@ -158,7 +164,7 @@ export function SessionPlayback(props: {
               onSeek={(frame) => engine.seekTo(frame)}
             />
             <BottomBar
-              session={isHost ? "host" : "viewer"}
+              session={inControl ? "host" : "viewer"}
               panelOpen={leftPanelVisible}
               onTogglePanel={() => setLeftPanelVisible((visible) => !visible)}
               timeMode={timeMode}
@@ -178,9 +184,9 @@ export function SessionPlayback(props: {
               onCancelFocus={nothing}
               onSaveFocus={nothing}
             />
-            <Show when={isHost}><MapControls /></Show>
+            <Show when={inControl}><MapControls /></Show>
             <CounterDisplay />
-            <FollowIndicator readOnly={!isHost} />
+            <FollowIndicator readOnly={!inControl} />
             <Hint />
             <Show when={banner()}>
               {(text) => <div class={styles.banner} role="status">{text()}</div>}

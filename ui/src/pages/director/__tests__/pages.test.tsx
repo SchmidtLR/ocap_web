@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DashboardNav } from "../../../components/DashboardNav";
+import type { DirectorMode } from "../../../data/apiClient";
 import { DirectorPage } from "../DirectorPage";
 import { hostToken, setHostToken, setViewerName, viewerName } from "../hostTokens";
 import { SessionPage } from "../SessionPage";
@@ -88,6 +89,12 @@ describe("DirectorPage", () => {
     expect(hostToken("ABCDEFGH")).toBe("host-secret");
   });
 
+  it("counts participants in Watch2Gether mode", async () => {
+    stubServer({ ...signIn("admin"), [`GET ${API}`]: [200, [{ ...hosted, mode: "together" }]] });
+    open();
+    await screen.findByText(/Watch2Gether.*Participants: 3/);
+  });
+
   it("says when the list cannot be loaded", async () => {
     stubServer({ ...signIn("admin"), [`GET ${API}`]: [500, { error: "constructor" }] });
     open();
@@ -129,6 +136,20 @@ describe("SessionPage", () => {
     expect(await played()).toEqual({ ...session, name: "", token: "host-secret" });
   });
 
+  it("asks the creator of a shared session for a name once", async () => {
+    setHostToken("ABCDEFGH", "host-secret");
+    const shared = { ...session, mode: "together" };
+    stubServer({ [`GET ${API}/ABCDEFGH`]: [200, shared] });
+    open();
+    fireEvent.input(await screen.findByLabelText("Your name"), { target: { value: "Lead" } });
+    expect(screen.getByText(/Everyone controls playback together/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Join"));
+    expect(await played()).toEqual({ ...shared, name: "Lead", token: "host-secret" });
+    cleanup();
+    open();
+    expect(await played()).toMatchObject({ name: "Lead" });
+  });
+
   it("explains a missing session and leads back", async () => {
     stubServer({ [`GET ${API}/GONE`]: [404, { error: "session_not_found" }] });
     open("gone");
@@ -140,8 +161,8 @@ describe("SessionPage", () => {
 
 describe("WatchTogetherButton", () => {
   const onError = vi.fn();
-  const open = (iconOnly = false) => renderAt("/", "/", () => (
-    <WatchTogetherButton recordingId="7" frame={() => 12} class="" iconOnly={iconOnly} onError={onError} />
+  const open = (iconOnly = false, mode: DirectorMode = "director") => renderAt("/", "/", () => (
+    <WatchTogetherButton recordingId="7" mode={mode} frame={() => 12} class="" iconOnly={iconOnly} onError={onError} />
   ));
 
   it("starts a session as host", async () => {
@@ -150,7 +171,16 @@ describe("WatchTogetherButton", () => {
     open();
     fireEvent.click(await screen.findByText("Watch together in Director Mode"));
     expect((await screen.findByTestId("elsewhere")).textContent).toBe("/director/ABCDEFGH");
-    expect([body, hostToken("ABCDEFGH")]).toEqual([{ recordingId: "7", frame: 12 }, "host-secret"]);
+    expect([body, hostToken("ABCDEFGH")]).toEqual([{ recordingId: "7", mode: "director", frame: 12 }, "host-secret"]);
+  });
+
+  it("starts a session in Watch2Gether mode", async () => {
+    let body: unknown;
+    stubServer({ [`POST ${API}`]: (init) => { body = JSON.parse(init.body as string); return [201, hosted]; } });
+    open(false, "together");
+    fireEvent.click(await screen.findByText("Watch together in Watch2Gether Mode"));
+    await screen.findByTestId("elsewhere");
+    expect(body).toEqual({ recordingId: "7", mode: "together", frame: 12 });
   });
 
   it("reports errors", async () => {

@@ -5,10 +5,11 @@ import type { Playback } from "./protocol";
 /**
  * Playback that follows the shared server clock.
  *
- * On the host the controls change the state and report it through `onCommand`.
- * For viewers the same commands do nothing, only `apply` counts. Both derive
- * the current frame from the same anchor, the host too: the replay then keeps
- * running for everyone while the host's tab is in the background and throttled.
+ * For those in control, the host or in Watch2Gether mode everyone, the controls
+ * change the state and report it through `onCommand`. For viewers the same
+ * commands do nothing, only `apply` counts. All derive the current frame from the
+ * same anchor: the replay then keeps running for everyone while the tab of whoever
+ * controls it is in the background and throttled.
  */
 export class SyncedEngine extends PlaybackEngine {
   onCommand: ((state: Playback) => void) | null = null;

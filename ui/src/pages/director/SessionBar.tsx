@@ -19,6 +19,8 @@ export function SessionBar(props: {
   missionName: string;
   subtitle: string;
   isHost: boolean;
+  /** Watch2Gether mode: everyone controls, nobody draws. */
+  together: boolean;
   connection: Connection;
   viewSettings: JSX.Element;
 }): JSX.Element {
@@ -39,13 +41,15 @@ export function SessionBar(props: {
       </div>
       <ForceIndicators />
       <div class={bar.right}>
-        <span class={styles.badge} classList={{ [styles.badgeHost]: props.isHost }}>
-          {t(props.isHost ? "director_host_badge" : "director_viewer_badge")}
+        <span class={styles.badge} classList={{ [styles.badgeHost]: props.isHost || props.together }}>
+          {t(props.together ? "director_together_badge" : props.isHost ? "director_host_badge" : "director_viewer_badge")}
         </span>
-        <People connection={props.connection} isHost={props.isHost} />
-        <Show when={props.isHost}>
+        <People connection={props.connection} isHost={props.isHost} together={props.together} />
+        <Show when={props.isHost && !props.together}>
           <DirectorTools drawing={props.connection.drawing} />
-          {props.viewSettings}
+        </Show>
+        <Show when={props.isHost || props.together}>{props.viewSettings}</Show>
+        <Show when={props.isHost}>
           <Invite code={props.code} connection={props.connection} />
         </Show>
       </div>
@@ -126,16 +130,16 @@ function Menu(props: { active?: boolean; label: JSX.Element; title: string; chil
   );
 }
 
-function People(props: { connection: Connection; isHost: boolean }): JSX.Element {
+function People(props: { connection: Connection; isHost: boolean; together: boolean }): JSX.Element {
   const { t } = useI18n();
-  const viewers = () => props.connection.people().filter((p) => !p.host).length;
+  const count = () => props.connection.people().filter((p) => props.together || !p.host).length;
   return (
-    <Menu title={t("director_viewers")} label={<><UsersIcon size={14} />{viewers()}</>}>
+    <Menu title={t(props.together ? "director_participants" : "director_viewers")} label={<><UsersIcon size={14} />{count()}</>}>
       {() => (
         <For each={props.connection.people()}>
           {(person) => (
             <div class={styles.person}>
-              <span>{person.host ? [person.name, t("director_host")].filter(Boolean).join(" · ") : person.name || t("director_guest")}</span>
+              <span>{person.host ? [person.name, t(props.together ? "director_creator" : "director_host")].filter(Boolean).join(" · ") : person.name || t("director_guest")}</span>
               <Show when={props.isHost && !person.host}>
                 <button class={styles.linkButton} onClick={() => props.connection.send({ t: "kick", id: person.id })}>
                   {t("director_kick")}

@@ -1,6 +1,16 @@
 # Director: watching recordings together
 
-A host starts a session with a recording and shares its link. Everyone who opens the link sees what the host sees: playback position, speed and direction, map section, zoom and style, layers, view settings, the followed unit and the host's drawings. Viewers cannot control anything, but they can browse the side panel for themselves.
+Someone starts a session with a recording and shares its link. The mode they pick decides who controls it:
+
+| | Director | Watch2Gether |
+| --- | --- | --- |
+| Play, pause, play backwards, speed, position | Host, the same for all | Everyone, the same for all |
+| Map section, zoom and style, layers, view settings, followed unit | Host, the same for all | Everyone for themselves |
+| Drawing | Host | Not available |
+| Inviting, removing people, ending the session | Host | Whoever started it |
+| Playback pauses after five seconds without | The host | Anyone connected |
+
+The mode applies to everyone who opens the link and cannot be changed later. In both modes everyone browses the side panel for themselves.
 
 ![Playback as the host sees it, with map, units and timeline](images/director/host.webp)
 
@@ -8,7 +18,7 @@ A host starts a session with a recording and shares its link. Everyone who opens
 
 ### Start a session
 
-Select a mission and choose **Watch together in Director Mode**. The people button in the player does the same and starts at the current moment.
+Select a mission and choose **Watch together in Director Mode** or **Watch together in Watch2Gether Mode**. In the player, the people button and the button with two circles do the same and start at the current moment.
 
 ![Mission list with the Watch together in Director Mode button under the selected mission](images/director/missions.webp)
 
@@ -18,7 +28,7 @@ Select a mission and choose **Watch together in Director Mode**. The people butt
 
 ![Open Invite menu with the link and the End session button](images/director/invite.webp)
 
-Viewers enter a name and choose **Watch**.
+Viewers enter a name and choose **Watch**, or **Join** in Watch2Gether mode.
 
 ![The page an invitation link opens, asking for a name](images/director/join.webp)
 
@@ -26,7 +36,7 @@ The last part of the link is the session's code. Viewers can also enter it on th
 
 ![Director page with the code field and one running session](images/director/director-page.webp)
 
-### Control playback together
+### Control playback in Director mode
 
 The host sets play, pause, speed, position, map section, zoom, map style, layers and the followed unit. Viewers see the same without playback controls. Anyone who joins later or briefly loses the connection ends up at the current position.
 
@@ -38,9 +48,15 @@ The people button in the top bar lists who is watching. The host can remove view
 
 The host can close or reload the page and return from the Director page. After five seconds without a host, playback pauses.
 
+### Control playback in Watch2Gether mode
+
+Everyone has the full playback controls, and a command from anyone applies to all. If two people press something at the same time, the last command the server receives counts. Map, layers and the followed unit stay with each person. There are no Director tools.
+
+The session goes on when the person who started it leaves. When everyone has left, playback pauses.
+
 ### Draw on the map
 
-Open **Director tools** and switch on **Enable drawing**. All viewers see the strokes at once, including those who join later.
+In Director mode, open **Director tools** and switch on **Enable drawing**. All viewers see the strokes at once, including those who join later.
 
 ![Open Director tools menu, with a red arrow and a yellow circle on the map](images/director/director-tools.webp)
 
@@ -82,6 +98,8 @@ Besides `director.maxSessions`, one public address may run 5 sessions, start 20 
 
 The server stores an anchor: this frame was shown at this server time, at this speed and in this direction. Browsers estimate the server clock from ping replies and derive the current frame from the anchor, so nobody drifts and late viewers land on the right frame. The host's browser uses the same anchor and keeps the session running while its tab is in the background.
 
-Every browser loads the recording itself through the normal routes, in any supported format. The server never parses it for a session; the host reports its length and capture delay. The login token travels in the first WebSocket message because browsers cannot set headers there and a token in the URL would end up in logs.
+Every browser loads the recording itself through the normal routes, in any supported format. The server never parses it for a session; the host reports its length and capture delay. In Watch2Gether mode the first participant does, and only the host can replace it. The login token travels in the first WebSocket message because browsers cannot set headers there and a token in the URL would end up in logs.
+
+In Watch2Gether mode the server sends each playback command back to its sender as well. Until a browser has its own last command back, it ignores the commands of others: they reached the server earlier and no longer count. That way everyone ends up with the same state.
 
 `Message` in `session.go` and `ui/src/pages/director/protocol.ts` describe the same protocol. Change them together.

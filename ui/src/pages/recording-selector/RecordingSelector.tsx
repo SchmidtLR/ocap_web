@@ -582,7 +582,11 @@ export function RecordingSelector(): JSX.Element {
                 worldDisplayName={worldDisplayName(rec().worldName)}
                 actions={
                   <>
-                    <WatchTogetherButton recordingId={rec().id} class={styles.watchTogetherButton} onError={setSessionError} />
+                    <For each={["director", "together"] as const}>
+                      {(mode) => (
+                        <WatchTogetherButton recordingId={rec().id} mode={mode} class={styles.watchTogetherButton} onError={setSessionError} />
+                      )}
+                    </For>
                     <Show when={sessionError()}>
                       <p class={styles.watchTogetherError} role="alert">{sessionError()}</p>
                     </Show>

@@ -1,6 +1,7 @@
-// Package director holds the running Director sessions: a host controls the
-// playback of a recording and everyone else in the session watches. The server
-// is the only authority on a session's playback state.
+// Package director holds the running sessions in which people watch a recording
+// together. In Director mode a host controls everything and the others watch, in
+// Watch2Gether mode everyone controls the playback. The server is the only
+// authority on a session's playback state.
 package director
 
 import (
@@ -57,7 +58,22 @@ const (
 	defaultSpeed = 10
 )
 
-// hostGrace is how long playback continues after the host's connection drops.
+// Mode sets who controls a session. It is chosen at the start and never changes.
+type Mode string
+
+const (
+	// ModeDirector lets the host set playback, map and drawing for everyone.
+	ModeDirector Mode = "director"
+	// ModeTogether lets everyone control the playback and leaves the map to each
+	// of them. The host only removes people and ends the session.
+	ModeTogether Mode = "together"
+)
+
+// Valid reports whether the mode exists.
+func (m Mode) Valid() bool { return m == ModeDirector || m == ModeTogether }
+
+// hostGrace is how long playback continues after a connection drops that leaves
+// nobody in control.
 var hostGrace = 5 * time.Second
 
 // Recording is the stored recording a session plays.
@@ -159,7 +175,7 @@ type Message struct {
 	Name  string `json:"name,omitempty"`
 	Token string `json:"token,omitempty"`
 	Auth  string `json:"auth,omitempty"`
-	// kick, undo, welcome
+	// kick, undo, welcome; the sender of a playback in Watch2Gether mode
 	ID string `json:"id,omitempty"`
 	// ping, pong
 	C   float64 `json:"c,omitempty"`
@@ -191,21 +207,23 @@ type Session struct {
 	Code      string
 	HostToken string
 	Recording Recording
+	Mode      Mode
 	Created   time.Time
 	// owner is the address that started it; empty means unknown.
 	owner string
 
-	mu        sync.Mutex
-	clients   map[string]*Client
-	timeline  *Timeline
-	playback  Playback
-	camera    *Camera
-	view      json.RawMessage
-	strokes   []Stroke
-	coords    int // length of all strokes[].Points
-	fade      float64
-	ended     bool
-	hostTimer *time.Timer
+	mu       sync.Mutex
+	clients  map[string]*Client
+	timeline *Timeline
+	playback Playback
+	camera   *Camera
+	view     json.RawMessage
+	strokes  []Stroke
+	coords   int // length of all strokes[].Points
+	fade     float64
+	ended    bool
+	// awayTimer runs after the last client able to control playback left.
+	awayTimer *time.Timer
 	// idleTimer runs while nobody is connected; nil without a timeout.
 	idleTimer *time.Timer
 	idleAfter time.Duration
@@ -233,10 +251,10 @@ func nowMs() float64 { return float64(time.Now().UnixMicro()) / 1000 }
 
 // Create starts a session at frame. addr is who starts it, for the limits per
 // address; empty means unknown and not limited.
-func (m *Manager) Create(rec Recording, frame float64, addr string) (*Session, error) {
+func (m *Manager) Create(rec Recording, mode Mode, frame float64, addr string) (*Session, error) {
 	now := time.Now()
 	s := &Session{
-		Code: randomCode(), HostToken: randomHex(16), Recording: rec, Created: now, owner: addr,
+		Code: randomCode(), HostToken: randomHex(16), Recording: rec, Mode: mode, Created: now, owner: addr,
 		clients: map[string]*Client{}, idleAfter: m.idleAfter, emptySince: now,
 		playback: Playback{Speed: defaultSpeed, Frame: math.Max(0, frame), At: nowMs()},
 	}
@@ -347,13 +365,14 @@ func (m *Manager) endIdle(s *Session) {
 	}
 }
 
-// Viewers counts the clients other than the host.
+// Viewers counts the clients other than the host. In Watch2Gether mode the host
+// is one of the participants and counts too.
 func (s *Session) Viewers() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	n := 0
 	for _, c := range s.clients {
-		if !c.Host {
+		if !c.Host || s.Mode == ModeTogether {
 			n++
 		}
 	}
@@ -385,9 +404,9 @@ func (s *Session) Join(name, token, addr string) (*Client, error) {
 	if s.idleTimer != nil {
 		s.idleTimer.Stop()
 	}
-	if host && s.hostTimer != nil {
-		s.hostTimer.Stop()
-		s.hostTimer = nil
+	if s.awayTimer != nil && !s.unattended() {
+		s.awayTimer.Stop()
+		s.awayTimer = nil
 	}
 	pb, online := s.playback, s.hostOnline()
 	s.send(c, Message{
@@ -398,8 +417,8 @@ func (s *Session) Join(name, token, addr string) (*Client, error) {
 	return c, nil
 }
 
-// Leave removes a connection. When the last host leaves, playback pauses after
-// a short grace period.
+// Leave removes a connection. When the last client able to control playback
+// leaves, it pauses after a short grace period.
 func (s *Session) Leave(c *Client) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -414,15 +433,15 @@ func (s *Session) Leave(c *Client) {
 		}
 	}
 	s.broadcastPeople()
-	if c.Host && !s.hostOnline() {
-		s.hostTimer = time.AfterFunc(hostGrace, s.pauseWithoutHost)
+	if (c.Host || s.Mode == ModeTogether) && s.unattended() {
+		s.awayTimer = time.AfterFunc(hostGrace, s.pauseUnattended)
 	}
 }
 
-func (s *Session) pauseWithoutHost() {
+func (s *Session) pauseUnattended() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.ended || s.hostOnline() || !s.playback.Playing {
+	if s.ended || !s.unattended() || !s.playback.Playing {
 		return
 	}
 	now := nowMs()
@@ -433,7 +452,7 @@ func (s *Session) pauseWithoutHost() {
 	s.broadcast(Message{T: "playback", Playback: &pb}, nil)
 }
 
-// Handle processes a message. Viewers cannot control anything. It returns true
+// Handle processes a message and denies what the client may not do. It returns true
 // when the host wants to end the session.
 func (s *Session) Handle(c *Client, msg Message) (end bool) {
 	s.mu.Lock()
@@ -445,13 +464,15 @@ func (s *Session) Handle(c *Client, msg Message) (end bool) {
 		s.send(c, Message{T: "pong", C: msg.C, Now: nowMs()})
 		return false
 	}
-	if !c.Host {
+	if !s.allowed(c, msg.T) {
 		s.send(c, Message{T: "denied"})
 		return false
 	}
 	switch msg.T {
 	case "timeline":
-		if msg.Timeline != nil && msg.Timeline.valid() {
+		// In Watch2Gether mode the host may never come, so anyone can report it,
+		// but only the host can replace it.
+		if msg.Timeline != nil && msg.Timeline.valid() && (c.Host || s.timeline == nil) {
 			s.timeline = msg.Timeline
 		}
 	case "playback":
@@ -468,7 +489,13 @@ func (s *Session) Handle(c *Client, msg Message) (end bool) {
 			pb.Frame = math.Min(pb.Frame, s.timeline.EndFrame)
 		}
 		s.playback = pb
-		s.broadcast(Message{T: "playback", Playback: &pb}, c)
+		if s.Mode == ModeTogether {
+			// The sender gets it too: when two press at once, everyone sees the
+			// same order and ends up with the same state.
+			s.broadcast(Message{T: "playback", ID: c.ID, Playback: &pb}, nil)
+		} else {
+			s.broadcast(Message{T: "playback", Playback: &pb}, c)
+		}
 	case "camera":
 		if msg.Camera == nil || !msg.Camera.valid() {
 			return false
@@ -516,7 +543,7 @@ func (s *Session) end() {
 		return
 	}
 	s.ended = true
-	for _, t := range []*time.Timer{s.hostTimer, s.idleTimer} {
+	for _, t := range []*time.Timer{s.awayTimer, s.idleTimer} {
 		if t != nil {
 			t.Stop()
 		}
@@ -525,6 +552,28 @@ func (s *Session) end() {
 		s.send(c, Message{T: "ended"})
 		s.drop(c)
 	}
+}
+
+// allowed reports whether c may give this command.
+func (s *Session) allowed(c *Client, command string) bool {
+	if s.Mode != ModeTogether {
+		return c.Host
+	}
+	switch command {
+	case "playback", "timeline":
+		return true
+	case "kick", "end":
+		return c.Host
+	}
+	return false
+}
+
+// unattended reports whether nobody is there to control the playback.
+func (s *Session) unattended() bool {
+	if s.Mode == ModeTogether {
+		return len(s.clients) == 0
+	}
+	return !s.hostOnline()
 }
 
 func (s *Session) strokeIndex(id string) int {

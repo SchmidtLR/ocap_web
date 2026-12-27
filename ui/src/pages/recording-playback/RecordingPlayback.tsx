@@ -1,4 +1,4 @@
-import { onMount, onCleanup, createSignal, createMemo, createEffect, batch, Show } from "solid-js";
+import { onMount, onCleanup, createSignal, createMemo, createEffect, batch, For, Show } from "solid-js";
 import type { JSX } from "solid-js";
 import { useParams, useNavigate, useLocation } from "@solidjs/router";
 import type { WorldConfig } from "../../data/types";
@@ -356,7 +356,11 @@ export function RecordingPlayback(): JSX.Element {
           actions={
             <Show when={recordingId()}>
               {(id) => (
-                <WatchTogetherButton recordingId={id()} frame={() => engine.currentFrame()} class={topBarStyles.actionBtn} iconOnly onError={showHint} />
+                <For each={["director", "together"] as const}>
+                  {(mode) => (
+                    <WatchTogetherButton recordingId={id()} mode={mode} frame={() => engine.currentFrame()} class={topBarStyles.actionBtn} iconOnly onError={showHint} />
+                  )}
+                </For>
               )}
             </Show>
           }

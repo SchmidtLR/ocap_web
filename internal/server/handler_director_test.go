@@ -104,6 +104,17 @@ func TestDirectorSessionLifecycle(t *testing.T) {
 	assertDirectorError(t, f.call(http.MethodGet, directorPath+"/"+s.Code+"/ws", "", ""), http.StatusNotFound, "session_not_found")
 }
 
+func TestDirectorMode(t *testing.T) {
+	f := newDirectorFixture(t, "public", 0)
+	assert.Equal(t, director.ModeDirector, f.start(t, "").Mode)
+	w := f.call(http.MethodPost, directorPath, strings.Replace(f.body(), "}", `,"mode":"together"}`, 1), "")
+	require.Equal(t, http.StatusCreated, w.Code)
+	var s directorHostSession
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &s))
+	assert.Equal(t, director.ModeTogether, s.Mode)
+	assert.Contains(t, f.call(http.MethodGet, directorPath+"/"+s.Code, "", "").Body.String(), `"mode":"together"`, "invited people see the mode before they join")
+}
+
 func TestDirectorAccess(t *testing.T) {
 	f := newDirectorFixture(t, "password", 0)
 	assert.Equal(t, http.StatusUnauthorized, f.call(http.MethodPost, directorPath, f.body(), "").Code)
@@ -126,6 +137,7 @@ func TestDirectorCreateErrors(t *testing.T) {
 	assertDirectorError(t, f.call(http.MethodPost, directorPath, f.body(), "", "Content-Type", "text/plain"), http.StatusUnsupportedMediaType, "bad_request")
 	assertDirectorError(t, f.call(http.MethodPost, directorPath, `{`, ""), http.StatusBadRequest, "bad_request")
 	assertDirectorError(t, f.call(http.MethodPost, directorPath, `{"recordingId":"x"}`, ""), http.StatusBadRequest, "bad_request")
+	assertDirectorError(t, f.call(http.MethodPost, directorPath, `{"recordingId":"1","mode":"unknown"}`, ""), http.StatusBadRequest, "bad_request")
 	assertDirectorError(t, f.call(http.MethodPost, directorPath, `{"recordingId":"9999"}`, ""), http.StatusNotFound, "recording_not_found")
 	_, err := f.h.repoOperation.db.Exec("UPDATE operations SET conversion_status = ? WHERE id = ?", ConversionStatusPending, f.op.ID)
 	require.NoError(t, err)

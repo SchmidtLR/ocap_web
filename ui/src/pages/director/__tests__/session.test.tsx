@@ -50,10 +50,10 @@ afterEach(() => {
   setDeathHeatmapVisible(false);
 });
 
-const start = async (token: string | null, first: Message | null = welcome) => {
+const start = async (token: string | null, first: Message | null = welcome, mode = session.mode) => {
   FakeSocket.install(); // renderAt resets nothing, but every test starts with its own sockets
   const result = renderAt("/director/ABCDEFGH", "/director/:code", () => (
-    <SessionPlayback code={session.code} recording={session.recording} name="Anna" token={token} />
+    <SessionPlayback code={session.code} mode={mode} recording={session.recording} name="Anna" token={token} />
   ));
   await waitFor(() => expect(FakeSocket.all.length).toBe(1));
   const socket = FakeSocket.last();
@@ -168,6 +168,48 @@ describe("SessionPlayback as host", () => {
     await start("host-secret");
     fireEvent.click(screen.getByTitle("Back to overview"));
     expect((await screen.findByTestId("elsewhere")).textContent).toBe("/director");
+  });
+});
+
+describe("SessionPlayback in Watch2Gether mode", () => {
+  const people = [{ id: "h", name: "Lead", host: true }, { id: "me", name: "Anna", host: false }];
+
+  it("lets a guest control playback and their own map only", async () => {
+    const still = vi.spyOn(renderer, "disableInteraction");
+    const { socket, sent } = await start(null, welcome, "together");
+    await loaded();
+    expect(still).not.toHaveBeenCalled();
+    expect(leftPanelVisible()).toBe(true);
+    expect(screen.getByText("Everyone controls")).toBeTruthy();
+    expect([screen.queryByTitle("Director tools"), screen.queryByTitle("Invite")]).toEqual([null, null]);
+    expect(screen.getByTitle("View Settings")).toBeTruthy();
+    expect(sent("timeline").length).toBe(1);
+
+    fireEvent.click(screen.getByTitle("Play forwards"));
+    expect(sent("playback")[0].playback).toMatchObject({ playing: true });
+    renderer.emitForTest("camera");
+    setActiveSide("EAST");
+    expect([...sent("view"), ...sent("camera")]).toEqual([]);
+
+    socket.receive({ t: "people", people, hostOnline: false });
+    expect(screen.queryByRole("status")).toBeNull(); // the others go on without the creator
+    fireEvent.click(screen.getByTitle("Participants"));
+    expect(screen.getByTitle("Participants").textContent).toBe("2");
+    expect(screen.getByText("Lead · Creator")).toBeTruthy();
+    expect(screen.queryByText("Remove")).toBeNull();
+    socket.receive({ t: "kicked" });
+    expect(screen.getByRole("alert").textContent).toBe("You were removed from the session.");
+  });
+
+  it("leaves the creator the invitation and removing people", async () => {
+    const { socket, sent } = await start("host-secret", welcome, "together");
+    await loaded();
+    expect([screen.queryByTitle("Director tools"), sent("view").length]).toEqual([null, 0]);
+    expect(screen.getByTitle("Invite")).toBeTruthy();
+    socket.receive({ t: "people", people, hostOnline: true });
+    fireEvent.click(screen.getByTitle("Participants"));
+    fireEvent.click(screen.getByText("Remove"));
+    expect(sent("kick")).toEqual([{ t: "kick", id: "me" }]);
   });
 });
 

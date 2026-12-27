@@ -10,7 +10,10 @@ import { directorError } from "./errors";
 import { hostToken, setViewerName, viewerName } from "./hostTokens";
 import { SessionPlayback } from "./SessionPlayback";
 
-/** Where the invitation link leads: viewers give a name first, the host goes straight to the playback. */
+/**
+ * Where the invitation link leads. Everyone gives a name first, except the host of a
+ * session in Director mode, and the creator of a shared one who gave a name before.
+ */
 export function SessionPage(): JSX.Element {
   const { t } = useI18n();
   const { steamName } = useAuth();
@@ -19,7 +22,9 @@ export function SessionPage(): JSX.Element {
   const [session, setSession] = createSignal<DirectorSession | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [typed, setTyped] = createSignal<string | null>(null);
-  const [joined, setJoined] = createSignal(token !== null);
+  const [entered, setEntered] = createSignal(false);
+  const together = () => session()?.mode === "together";
+  const joined = () => entered() || (token !== null && (!together() || viewerName() !== ""));
   const name = () => typed() ?? (viewerName() || (steamName() ?? ""));
 
   onMount(() => {
@@ -37,21 +42,21 @@ export function SessionPage(): JSX.Element {
             if (!chosen) return;
             setTyped(chosen);
             setViewerName(chosen);
-            setJoined(true);
+            setEntered(true);
           }}>
             <h1 class={styles.title}>{session()!.recording.missionName}</h1>
-            <p class={styles.muted}>{session()!.recording.worldName}. {t("director_watch_text")}</p>
+            <p class={styles.muted}>{session()!.recording.worldName}. {t(together() ? "director_together_text" : "director_watch_text")}</p>
             <div class={styles.formRow}>
               <input class={ui.input} aria-label={t("director_your_name")} placeholder={t("director_your_name")} maxLength={32}
                 ref={(el) => queueMicrotask(() => el.focus())}
                 value={name()} onInput={(event) => setTyped(event.currentTarget.value)} />
-              <button class={ui.btnPrimary}>{t("director_watch")}</button>
+              <button class={ui.btnPrimary}>{t(together() ? "director_join" : "director_watch")}</button>
             </div>
           </form>
         </div>
       </Match>
       <Match when={session()}>
-        {(running) => <SessionPlayback code={running().code} recording={running().recording} name={name().trim()} token={token} />}
+        {(running) => <SessionPlayback code={running().code} mode={running().mode} recording={running().recording} name={name().trim()} token={token} />}
       </Match>
     </Switch>
   );

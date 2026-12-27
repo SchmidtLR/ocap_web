@@ -43,6 +43,14 @@ export const SkipForwardIcon = (p: IconProps): JSX.Element => (
   </svg>
 );
 
+/** Two circles that overlap: shared control. */
+export const OverlapIcon = (p: IconProps): JSX.Element => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width={s(p.size)} height={s(p.size)}>
+    <circle cx="9" cy="12" r="6.5" />
+    <circle cx="15" cy="12" r="6.5" />
+  </svg>
+);
+
 export const UsersIcon = (p: IconProps): JSX.Element => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width={s(p.size)} height={s(p.size)}>
     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />

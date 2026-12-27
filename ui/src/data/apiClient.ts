@@ -116,8 +116,12 @@ export interface CustomizeConfig {
   directorEnabled?: boolean;
 }
 
+/** Who controls: the host alone, or everyone the playback and each their own map. */
+export type DirectorMode = "director" | "together";
+
 export interface DirectorSession {
   code: string;
+  mode: DirectorMode;
   recording: { id: number; missionName: string; worldName: string };
 }
 
@@ -979,11 +983,11 @@ export class ApiClient {
   // ─── Director sessions ───
 
   /** Without a frame the session starts at the recording's focus range or its beginning. */
-  async createDirectorSession(recordingId: string, frame?: number): Promise<DirectorHostSession> {
+  async createDirectorSession(recordingId: string, mode: DirectorMode, frame?: number): Promise<DirectorHostSession> {
     return this.requestJson(`${this.baseUrl}/api/v1/director/sessions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recordingId, frame }),
+      body: JSON.stringify({ recordingId, mode, frame }),
     });
   }
 
