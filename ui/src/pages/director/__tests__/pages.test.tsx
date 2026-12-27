@@ -148,7 +148,7 @@ describe("WatchTogetherButton", () => {
     let body: unknown;
     stubServer({ [`POST ${API}`]: (init) => { body = JSON.parse(init.body as string); return [201, hosted]; } });
     open();
-    fireEvent.click(await screen.findByText("Watch together"));
+    fireEvent.click(await screen.findByText("Watch together in Director Mode"));
     expect((await screen.findByTestId("elsewhere")).textContent).toBe("/director/ABCDEFGH");
     expect([body, hostToken("ABCDEFGH")]).toEqual([{ recordingId: "7", frame: 12 }, "host-secret"]);
   });
@@ -156,7 +156,7 @@ describe("WatchTogetherButton", () => {
   it("reports errors", async () => {
     const server = stubServer({});
     open(true);
-    const button = await screen.findByTitle("Watch together");
+    const button = await screen.findByTitle("Watch together in Director Mode");
     fireEvent.click(button);
     await waitFor(() => expect(onError).toHaveBeenLastCalledWith("The server cannot be reached."));
     server.routes[`POST ${API}`] = [429, { error: "too_many_sessions" }];
@@ -170,7 +170,7 @@ describe("WatchTogetherButton", () => {
     open();
     await waitFor(() => expect(server.calls).toContain("GET /api/v1/customize"));
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.queryByText("Watch together")).toBeNull();
+    expect(screen.queryByText("Watch together in Director Mode")).toBeNull();
   });
 });
 

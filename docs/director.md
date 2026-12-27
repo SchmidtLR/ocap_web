@@ -8,9 +8,9 @@ A host starts a session with a recording and shares its link. Everyone who opens
 
 ### Start a session
 
-Select a mission and choose **Watch together**. The people button in the player does the same and starts at the current moment.
+Select a mission and choose **Watch together in Director Mode**. The people button in the player does the same and starts at the current moment.
 
-![Mission list with the Watch together button under the selected mission](images/director/missions.webp)
+![Mission list with the Watch together in Director Mode button under the selected mission](images/director/missions.webp)
 
 ### Invite others
 
